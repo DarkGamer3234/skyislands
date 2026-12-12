@@ -1,0 +1,22 @@
+name: SkyIslands
+version: '${version}'
+main: dev.skyislands.SkyIslandsPlugin
+api-version: '26.4'
+load: STARTUP
+description: Void skyblock world where every player gets their own coloured island.
+authors: [SkyIslands]
+commands:
+  island:
+    description: Manage your skyblock island
+    aliases: [is, skyblock, sb]
+    usage: /<command> help
+permissions:
+  skyislands.use:
+    description: Use /island
+    default: true
+  skyislands.admin:
+    description: Reload config and manage islands
+    default: op
+  skyislands.bypass:
+    description: Build on any island
+    default: op

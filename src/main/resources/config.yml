@@ -1,0 +1,71 @@
+# ---------------------------------------------------------------
+#  SkyIslands configuration
+# ---------------------------------------------------------------
+
+# World that is turned into skyblock. If it doesn't exist it is created as a void world.
+# To use your MAIN world instead (e.g. "world"), add this to bukkit.yml and restart:
+#   worlds:
+#     world:
+#       generator: SkyIslands
+world-name: skyblock
+
+# Distance between island centres. Don't change after islands exist.
+island-spacing: 200
+# Island area is a square (2*radius+1 wide). Used for protection AND the particle border.
+island-radius: 25
+# Y level of the top grass layer of the starter island.
+island-height: 100
+
+# A void nether linked to the overworld by normal nether portals (8:1 coordinates).
+# It only has random wild islands (netherrack, soul sand, blackstone) with nether loot.
+# With the bukkit.yml main-world setup, add the same generator for "<world>_nether".
+nether:
+  enabled: true
+  world-name: skyblock_nether   # use <your world-name>_nether
+
+# Max players per island (owner included).
+max-team-size: 4
+
+# Falling into the void sends you to your island home instead of killing you.
+void-teleport: true
+
+# How fast a solo island is wiped when its owner joins a team (layers per tick).
+clear-layers-per-tick: 6
+
+# Random little islands that appear in newly generated chunks as you explore.
+# Each one has a random type (grass, sand, stone with ores, snow, mushroom, treasure),
+# and usually a chest of random loot. Max radius is capped at 4.
+wild-islands:
+  enabled: true
+  chance: 0.04          # chance per NEW chunk (0.04 = roughly 1 in 25)
+  min-y-offset: -40     # relative to island-height
+  max-y-offset: 60
+  nether-min-y: 30      # nether islands spawn between these heights
+  nether-max-y: 100
+  min-radius: 2
+  max-radius: 4
+  loot-chance: 0.6
+  mobs: true            # animals on grass / mooshrooms on mushroom islands
+
+border:
+  particles: true
+  view-range: 24        # only draw border parts this close to the player
+  spacing: 2.0          # blocks between particle columns
+  particle-size: 1.4
+  interval-ticks: 10    # restart server after changing
+
+level:
+  divisor: 100          # island level = points / divisor
+  default-block-value: 1
+  block-values:
+    DIRT: 0
+    GRASS_BLOCK: 0
+    BEDROCK: 0
+    OAK_LEAVES: 0
+    CHEST: 0
+    IRON_BLOCK: 50
+    GOLD_BLOCK: 100
+    DIAMOND_BLOCK: 150
+    EMERALD_BLOCK: 200
+    BEACON: 500
+    NETHERITE_BLOCK: 800
