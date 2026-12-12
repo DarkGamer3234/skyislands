@@ -23,6 +23,26 @@ nether:
   enabled: true
   world-name: skyblock_nether   # use <your world-name>_nether
 
+# Pre-game lobby: until the host runs /skyadmin start, everyone joins in spectator mode and
+# watches a looping overworld / nether show (non-admins ride an automatic orbit camera).
+lobby:
+  title: "SKYBLOCK"
+  x: 0.5
+  y: 230
+  z: 0.5
+  scene-seconds: 20     # how long each scene (overworld, then nether) plays
+  lock-camera: true
+
+start:
+  use-intro-cinematic: true   # a cinematic named "intro" replaces the built-in start animation
+
+# Logs to plugins/SkyIslands/tracking/ (movement.csv, blocks.csv, stats.yml) once the game has started.
+tracking:
+  enabled: true
+  movement-interval-ticks: 100   # how often player positions are sampled
+  min-move: 2.0                  # skip samples if the player hasn't moved this far
+  log-placed: true               # also log placed blocks
+
 # Max players per island (owner included).
 max-team-size: 4
 

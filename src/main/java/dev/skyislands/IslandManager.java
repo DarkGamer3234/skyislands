@@ -26,9 +26,11 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public final class IslandManager {
@@ -44,6 +46,9 @@ public final class IslandManager {
     private final Deque<int[]> freeCenters = new ArrayDeque<>();
     private int nextIndex;
     private int colorIndex;
+    private boolean started;
+    private final Set<UUID> lobbyPlayers = new HashSet<>();
+    private final Set<UUID> netherSeen = new HashSet<>();
 
     private int spacing = 200;
     private int radius = 25;
@@ -74,6 +79,8 @@ public final class IslandManager {
         memberToOwner.clear();
         byCell.clear();
         freeCenters.clear();
+        lobbyPlayers.clear();
+        netherSeen.clear();
 
         YamlConfiguration y = YamlConfiguration.loadConfiguration(dataFile);
         nextIndex = y.getInt("next-index", 0);
@@ -118,6 +125,21 @@ public final class IslandManager {
                 register(is);
             }
         }
+        started = y.getBoolean("game-started", !byOwner.isEmpty());
+        for (String u : y.getStringList("lobby-players")) {
+            try {
+                lobbyPlayers.add(UUID.fromString(u));
+            } catch (IllegalArgumentException ignored) {
+                // skip
+            }
+        }
+        for (String u : y.getStringList("nether-seen")) {
+            try {
+                netherSeen.add(UUID.fromString(u));
+            } catch (IllegalArgumentException ignored) {
+                // skip
+            }
+        }
         world.setSpawnLocation(0, height + 1, 0);
         plugin.getLogger().info("Loaded " + byOwner.size() + " islands.");
     }
@@ -126,6 +148,9 @@ public final class IslandManager {
         YamlConfiguration y = new YamlConfiguration();
         y.set("next-index", nextIndex);
         y.set("color-index", colorIndex);
+        y.set("game-started", started);
+        y.set("lobby-players", lobbyPlayers.stream().map(UUID::toString).toList());
+        y.set("nether-seen", netherSeen.stream().map(UUID::toString).toList());
         List<String> free = new ArrayList<>();
         for (int[] c : freeCenters) {
             free.add(c[0] + "," + c[1]);
@@ -177,6 +202,39 @@ public final class IslandManager {
 
     public int radius() {
         return radius;
+    }
+
+    public boolean isStarted() {
+        return started;
+    }
+
+    public void setStarted(boolean value) {
+        this.started = value;
+        save();
+    }
+
+    public void addLobbyPlayer(UUID id) {
+        if (lobbyPlayers.add(id)) {
+            save();
+        }
+    }
+
+    /** @return true if the player was waiting in the lobby. */
+    public boolean removeLobbyPlayer(UUID id) {
+        boolean removed = lobbyPlayers.remove(id);
+        if (removed) {
+            save();
+        }
+        return removed;
+    }
+
+    /** @return true the first time a player is marked as having seen the nether. */
+    public boolean markNetherSeen(UUID id) {
+        boolean added = netherSeen.add(id);
+        if (added) {
+            save();
+        }
+        return added;
     }
 
     public Collection<Island> all() {

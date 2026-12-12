@@ -3,7 +3,7 @@
 A Paper plugin that turns a world into a void skyblock world. Every player gets their own island on first join,
 and each island's border is drawn with particles in that player's colour.
 
-**Requires:** Paper 26.4 and Java 26.
+**Requires:** Paper 26.4 (26.1+ should work), Java 25.
 
 ## Build
 
@@ -13,7 +13,7 @@ gradle build
 ```
 The jar ends up in `build/libs/SkyIslands-1.0.0.jar`. Pushing to GitHub also builds it via Actions.
 
-The project compiles against Paper API `26.4.build.+` and uses a Java 26 toolchain.
+If `26.4.build.+` can't be resolved, change `paperVersion` in `gradle.properties`.
 
 ## Install
 
@@ -38,6 +38,34 @@ worlds:
   world_nether:
     generator: SkyIslands
 ```
+
+## Host controls (`/skyadmin`, aliases `/sa`, `/sbadmin`; permission `skyislands.admin`)
+
+| Command | What it does |
+|---|---|
+| `/sa start` | Runs the start animation (hype, 3-2-1, GO, everyone flies to their island) and begins the game |
+| `/sa stop` | Sends everyone back to the spectator lobby |
+| `/sa stats [player]` | Distance travelled, blocks broken/placed, most-broken blocks |
+| `/sa cam [player]` | Spectate a player (no name = stop) |
+| `/sa preview nether` | Preview the first-time nether intro on yourself |
+| `/sa cine rec <name>` | Record your own flight, then `/sa cine save` |
+| `/sa cine new <name>` / `add [seconds]` / `undo` / `save` | Place keyframes instead |
+| `/sa cine play <name> [all\|player]` / `stop [all]` | Play or stop a cinematic |
+| `/sa cine list` / `info <name>` / `delete <name>` | Manage cinematics |
+
+To change the prefix, edit the `aliases` of `skyadmin` in `plugin.yml`.
+
+**Lobby:** until `/sa start`, everyone who joins is put in spectator and watches a looping overworld scene and
+nether scene (floating island, sun, clouds, portal, fire, ash...). Non-admins ride an automatic orbit camera.
+
+**Cinematics:** record with `/sa cine rec <name>`, fly your shot, `/sa cine save`. A cinematic called `intro` is played
+instead of the built-in start animation, and one called `lobby` replaces the lobby orbit camera.
+Files are in `plugins/SkyIslands/cinematics/`.
+
+**Tracking:** once the game has started, `plugins/SkyIslands/tracking/` gets `movement.csv` (sampled positions),
+`blocks.csv` (every block broken/placed) and `stats.yml`.
+
+**Nether intro:** the first time each player enters the nether they get a short title, sound and flame animation.
 
 ## Features
 

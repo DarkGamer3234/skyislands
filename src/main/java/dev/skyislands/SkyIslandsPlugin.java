@@ -19,6 +19,9 @@ public final class SkyIslandsPlugin extends JavaPlugin {
     private IslandManager manager;
     private IslandListener listener;
     private BorderTask borderTask;
+    private CinematicManager cinematics;
+    private GameManager game;
+    private TrackingManager tracking;
 
     @Override
     public void onEnable() {
@@ -30,6 +33,12 @@ public final class SkyIslandsPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (cinematics != null) {
+            cinematics.shutdown();
+        }
+        if (tracking != null) {
+            tracking.shutdown();
+        }
         if (manager != null) {
             manager.save();
         }
@@ -65,7 +74,14 @@ public final class SkyIslandsPlugin extends JavaPlugin {
         manager.load();
         manager.setNether(setupNether(name));
 
-        listener = new IslandListener(this, manager);
+        cinematics = new CinematicManager(this);
+        cinematics.load();
+        game = new GameManager(this, manager, cinematics);
+        tracking = new TrackingManager(this, manager);
+        tracking.start();
+        getServer().getPluginManager().registerEvents(tracking, this);
+
+        listener = new IslandListener(this, manager, game);
         getServer().getPluginManager().registerEvents(listener, this);
         getServer().getPluginManager().registerEvents(new WildIslandListener(this, manager), this);
 
@@ -79,6 +95,14 @@ public final class SkyIslandsPlugin extends JavaPlugin {
             cmd.setExecutor(ic);
             cmd.setTabCompleter(ic);
         }
+
+        PluginCommand admin = getCommand("skyadmin");
+        if (admin != null) {
+            AdminCommand ac = new AdminCommand(this, game, cinematics, tracking);
+            admin.setExecutor(ac);
+            admin.setTabCompleter(ac);
+        }
+        game.begin();
 
         // Players already online (e.g. after /reload).
         for (Player p : Bukkit.getOnlinePlayers()) {

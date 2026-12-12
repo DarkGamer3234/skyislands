@@ -1,7 +1,7 @@
 name: SkyIslands
 version: '${version}'
 main: dev.skyislands.SkyIslandsPlugin
-api-version: '26.4'
+api-version: '26.1'
 load: STARTUP
 description: Void skyblock world where every player gets their own coloured island.
 authors: [SkyIslands]
@@ -9,6 +9,11 @@ commands:
   island:
     description: Manage your skyblock island
     aliases: [is, skyblock, sb]
+    usage: /<command> help
+  skyadmin:
+    description: Host controls - start the game, cinematics, stats
+    aliases: [sa, sbadmin]
+    permission: skyislands.admin
     usage: /<command> help
 permissions:
   skyislands.use:

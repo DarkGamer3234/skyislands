@@ -4,6 +4,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -21,6 +22,7 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -34,10 +36,12 @@ public final class IslandListener implements Listener {
 
     private final SkyIslandsPlugin plugin;
     private final IslandManager manager;
+    private final GameManager game;
 
-    public IslandListener(SkyIslandsPlugin plugin, IslandManager manager) {
+    public IslandListener(SkyIslandsPlugin plugin, IslandManager manager, GameManager game) {
         this.plugin = plugin;
         this.manager = manager;
+        this.game = game;
     }
 
     // ------------------------------------------------------------------ join / respawn / void
@@ -52,6 +56,16 @@ public final class IslandListener implements Listener {
     public void handleJoin(Player p) {
         if (!p.isOnline()) {
             return;
+        }
+        if (!manager.isStarted()) {
+            // Pre-game: everyone spectates the lobby show until the host runs /skyadmin start.
+            game.enterLobby(p);
+            return;
+        }
+        if (manager.removeLobbyPlayer(p.getUniqueId())) {
+            // They logged out in the lobby and the game started while they were away.
+            p.setGameMode(GameMode.SURVIVAL);
+            p.resetPlayerTime();
         }
         Island is = manager.getIsland(p.getUniqueId());
         boolean created = false;
@@ -102,6 +116,15 @@ public final class IslandListener implements Listener {
         p.setFallDistance(0f);
         p.teleportAsync(manager.homeOf(is));
         p.sendActionBar(Component.text("Back home you go!", NamedTextColor.GRAY));
+    }
+
+    @EventHandler
+    public void onChangedWorld(PlayerChangedWorldEvent e) {
+        Player p = e.getPlayer();
+        if (manager.nether() != null && p.getWorld().equals(manager.nether())
+                && manager.isStarted() && manager.markNetherSeen(p.getUniqueId())) {
+            game.netherIntro(p);
+        }
     }
 
     // ------------------------------------------------------------------ nether portals
