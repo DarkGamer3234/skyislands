@@ -2,12 +2,14 @@
 #  SkyIslands configuration
 # ---------------------------------------------------------------
 
-# World that is turned into skyblock. If it doesn't exist it is created as a void world.
-# To use your MAIN world instead (e.g. "world"), add this to bukkit.yml and restart:
-#   worlds:
-#     world:
-#       generator: SkyIslands
-world-name: skyblock
+# The plugin registers its generator for your MAIN world and nether automatically.
+# Paper 26.4+: config/paper-global.yml -> world-generators. Older versions: bukkit.yml.
+# A full restart is required after the mapping is first written. Existing chunks are not converted.
+auto-edit-bukkit-yml: true
+
+# If the main world isn't void, use a separate void world instead (so you can still play).
+fallback-world: true
+fallback-world-name: skyblock
 
 # Distance between island centres. Don't change after islands exist.
 island-spacing: 200
@@ -17,65 +19,72 @@ island-radius: 25
 island-height: 100
 
 # A void nether linked to the overworld by normal nether portals (8:1 coordinates).
-# It only has random wild islands (netherrack, soul sand, blackstone) with nether loot.
-# With the bukkit.yml main-world setup, add the same generator for "<world>_nether".
 nether:
   enabled: true
-  world-name: skyblock_nether   # use <your world-name>_nether
 
-# Pre-game lobby: until the host runs /skyadmin start, everyone joins in spectator mode and
-# watches a looping overworld / nether show (non-admins ride an automatic orbit camera).
+# Pre-game lobby before /skyadmin start.
 lobby:
   title: "SKYBLOCK"
   x: 0.5
   y: 230
   z: 0.5
-  scene-seconds: 20     # how long each scene (overworld, then nether) plays
+  scene-seconds: 20
   lock-camera: true
 
 start:
-  use-intro-cinematic: true   # a cinematic named "intro" replaces the built-in start animation
+  use-intro-cinematic: true
 
-# Logs to plugins/SkyIslands/tracking/ (movement.csv, blocks.csv, stats.yml) once the game has started.
 tracking:
   enabled: true
-  movement-interval-ticks: 100   # how often player positions are sampled
-  min-move: 2.0                  # skip samples if the player hasn't moved this far
-  log-placed: true               # also log placed blocks
+  movement-interval-ticks: 100
+  min-move: 2.0
+  log-placed: true
 
-# Max players per island (owner included).
+starter-chest:
+  ICE: 2
+  LAVA_BUCKET: 1
+  BONE_MEAL: 1
+  MELON_SLICE: 1
+  PUMPKIN_SEEDS: 1
+  SUGAR_CANE: 1
+  CACTUS: 1
+  RED_MUSHROOM: 1
+  BROWN_MUSHROOM: 1
+  OAK_SAPLING: 1
+
+destroyed:
+  solid-block-threshold: 8
+  rebuild-if-alone: true
+
+airdrops:
+  enabled: true
+  interval-minutes: 20
+
 max-team-size: 4
-
-# Falling into the void sends you to your island home instead of killing you.
 void-teleport: true
-
-# How fast a solo island is wiped when its owner joins a team (layers per tick).
 clear-layers-per-tick: 6
 
-# Random little islands that appear in newly generated chunks as you explore.
-# Each one has a random type (grass, sand, stone with ores, snow, mushroom, treasure),
-# and usually a chest of random loot. Max radius is capped at 4.
 wild-islands:
   enabled: true
-  chance: 0.04          # chance per NEW chunk (0.04 = roughly 1 in 25)
-  min-y-offset: -40     # relative to island-height
+  chance: 0.04
+  min-y-offset: -40
   max-y-offset: 60
-  nether-min-y: 30      # nether islands spawn between these heights
+  nether-min-y: 30
   nether-max-y: 100
-  min-radius: 2
-  max-radius: 4
+  min-radius: 3
+  max-radius: 6
   loot-chance: 0.6
-  mobs: true            # animals on grass / mooshrooms on mushroom islands
+  mobs: true
 
 border:
   particles: true
-  view-range: 24        # only draw border parts this close to the player
-  spacing: 2.0          # blocks between particle columns
+  view-range: 24
+  spacing: 2.0
   particle-size: 1.4
-  interval-ticks: 10    # restart server after changing
+  interval-ticks: 10
 
 level:
-  divisor: 100          # island level = points / divisor
+  divisor: 100
   default-block-value: 1
   block-values:
     DIRT: 0
@@ -89,3 +98,4 @@ level:
     EMERALD_BLOCK: 200
     BEACON: 500
     NETHERITE_BLOCK: 800
+}
