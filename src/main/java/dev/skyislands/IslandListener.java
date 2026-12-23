@@ -4,6 +4,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -21,6 +22,7 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -34,10 +36,12 @@ public final class IslandListener implements Listener {
 
     private final SkyIslandsPlugin plugin;
     private final IslandManager manager;
+    private final GameManager game;
 
-    public IslandListener(SkyIslandsPlugin plugin, IslandManager manager) {
+    public IslandListener(SkyIslandsPlugin plugin, IslandManager manager, GameManager game) {
         this.plugin = plugin;
         this.manager = manager;
+        this.game = game;
     }
 
     // ------------------------------------------------------------------ join / respawn / void
@@ -52,6 +56,24 @@ public final class IslandListener implements Listener {
     public void handleJoin(Player p) {
         if (!p.isOnline()) {
             return;
+        }
+        if (p.hasPermission("skyislands.admin") && !plugin.problems().isEmpty()) {
+            for (String problem : plugin.problems()) {
+                p.sendMessage(Component.text("[SkyIslands] " + problem, NamedTextColor.RED));
+            }
+        }
+        if (!manager.isStarted()) {
+            // Pre-game: everyone spectates the lobby show until the host runs /skyadmin start.
+            game.enterLobby(p);
+            if (p.hasPermission("skyislands.admin") && !manager.isWorldConfirmed() && plugin.picker() != null) {
+                plugin.picker().prompt(p);
+            }
+            return;
+        }
+        if (manager.removeLobbyPlayer(p.getUniqueId())) {
+            // They logged out in the lobby and the game started while they were away.
+            p.setGameMode(GameMode.SURVIVAL);
+            p.resetPlayerTime();
         }
         Island is = manager.getIsland(p.getUniqueId());
         boolean created = false;
@@ -76,11 +98,30 @@ public final class IslandListener implements Listener {
 
     @EventHandler
     public void onRespawn(PlayerRespawnEvent e) {
-        Island is = manager.getIsland(e.getPlayer().getUniqueId());
-        if (is == null || e.isBedSpawn() || e.isAnchorSpawn()) {
+        Player p = e.getPlayer();
+        if (e.isBedSpawn() || e.isAnchorSpawn()) {
             return;
         }
-        e.setRespawnLocation(manager.homeOf(is));
+        IslandManager.Spawn spawn = manager.spawnFor(p);
+        if (spawn == null) {
+            return;
+        }
+        e.setRespawnLocation(spawn.location());
+        notifyRelocation(p, spawn);
+    }
+
+    /** Tells a player their island was destroyed and where they ended up. */
+    private void notifyRelocation(Player p, IslandManager.Spawn spawn) {
+        if (spawn.host() != null) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> plugin.msg(p,
+                    "<yellow>Your island was destroyed! You landed on <player>'s island instead. You can build here "
+                            + "as their guest, so be nice!",
+                    net.kyori.adventure.text.minimessage.tag.resolver.Placeholder.unparsed("player",
+                            spawn.host().ownerName)), 5L);
+        } else if (spawn.rebuilt()) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> plugin.msg(p,
+                    "<yellow>Your island was destroyed and there's nobody else around, so a fresh one was built."), 5L);
+        }
     }
 
     @EventHandler
@@ -99,9 +140,23 @@ public final class IslandListener implements Listener {
         if (is == null || is.resetting) {
             return; // keep falling while the island is being rebuilt
         }
+        IslandManager.Spawn spawn = manager.spawnFor(p);
+        if (spawn == null) {
+            return;
+        }
         p.setFallDistance(0f);
-        p.teleportAsync(manager.homeOf(is));
+        p.teleportAsync(spawn.location());
         p.sendActionBar(Component.text("Back home you go!", NamedTextColor.GRAY));
+        notifyRelocation(p, spawn);
+    }
+
+    @EventHandler
+    public void onChangedWorld(PlayerChangedWorldEvent e) {
+        Player p = e.getPlayer();
+        if (manager.nether() != null && p.getWorld().equals(manager.nether())
+                && manager.isStarted() && manager.markNetherSeen(p.getUniqueId())) {
+            game.netherIntro(p);
+        }
     }
 
     // ------------------------------------------------------------------ nether portals

@@ -2,12 +2,14 @@
 #  SkyIslands configuration
 # ---------------------------------------------------------------
 
-# World that is turned into skyblock. If it doesn't exist it is created as a void world.
-# To use your MAIN world instead (e.g. "world"), add this to bukkit.yml and restart:
-#   worlds:
-#     world:
-#       generator: SkyIslands
-world-name: skyblock
+# The plugin uses your MAIN world and writes "generator: SkyIslands" into bukkit.yml for you.
+# It only works on a world that doesn't exist yet: if the console says the world isn't void,
+# stop the server, delete the world folder (the "world" folder on 26.1+), and start again.
+auto-edit-bukkit-yml: true
+
+# If the main world isn't void, use a separate void world instead (so you can still play).
+fallback-world: true
+fallback-world-name: skyblock
 
 # Distance between island centres. Don't change after islands exist.
 island-spacing: 200
@@ -18,10 +20,52 @@ island-height: 100
 
 # A void nether linked to the overworld by normal nether portals (8:1 coordinates).
 # It only has random wild islands (netherrack, soul sand, blackstone) with nether loot.
-# With the bukkit.yml main-world setup, add the same generator for "<world>_nether".
 nether:
   enabled: true
-  world-name: skyblock_nether   # use <your world-name>_nether
+
+# Pre-game lobby: until the host runs /skyadmin start, everyone joins in spectator mode and
+# watches a looping overworld / nether show (non-admins ride an automatic orbit camera).
+lobby:
+  title: "SKYBLOCK"
+  x: 0.5
+  y: 230
+  z: 0.5
+  scene-seconds: 20     # how long each scene (overworld, then nether) plays
+  lock-camera: true
+
+start:
+  use-intro-cinematic: true   # a cinematic named "intro" replaces the built-in start animation
+
+# Logs to plugins/SkyIslands/tracking/ (movement.csv, blocks.csv, stats.yml) once the game has started.
+tracking:
+  enabled: true
+  movement-interval-ticks: 100   # how often player positions are sampled
+  min-move: 2.0                  # skip samples if the player hasn't moved this far
+  log-placed: true               # also log placed blocks
+
+# The classic skyblock starter chest. Edit freely: MATERIAL: amount.
+starter-chest:
+  ICE: 2
+  LAVA_BUCKET: 1
+  BONE_MEAL: 1
+  MELON_SLICE: 1
+  PUMPKIN_SEEDS: 1
+  SUGAR_CANE: 1
+  CACTUS: 1
+  RED_MUSHROOM: 1
+  BROWN_MUSHROOM: 1
+  OAK_SAPLING: 1
+
+# If a player's island is destroyed (hardly any solid blocks left), they respawn / fall back onto a
+# random OTHER player's island and may build there as a guest until their own is back.
+destroyed:
+  solid-block-threshold: 8
+  rebuild-if-alone: true   # nobody else to go to? build a fresh starter island instead
+
+# Every so often a loot island (chest + light beam) appears near a random player, announced in chat.
+airdrops:
+  enabled: true
+  interval-minutes: 20     # /skyadmin airdrop triggers one right now
 
 # Max players per island (owner included).
 max-team-size: 4
@@ -32,9 +76,9 @@ void-teleport: true
 # How fast a solo island is wiped when its owner joins a team (layers per tick).
 clear-layers-per-tick: 6
 
-# Random little islands that appear in newly generated chunks as you explore.
-# Each one has a random type (grass, sand, stone with ores, snow, mushroom, treasure),
-# and usually a chest of random loot. Max radius is capped at 4.
+# Random islands that appear in newly generated chunks as you explore. Overworld types: meadow,
+# oasis, ore rock, snowy firs, mushroom isle, pond, tiny village (with a villager), monster-spawner
+# dungeon and treasure rock. Nether types: netherrack, soul sand, blackstone, blaze-spawner fortress.
 wild-islands:
   enabled: true
   chance: 0.04          # chance per NEW chunk (0.04 = roughly 1 in 25)
@@ -42,10 +86,10 @@ wild-islands:
   max-y-offset: 60
   nether-min-y: 30      # nether islands spawn between these heights
   nether-max-y: 100
-  min-radius: 2
-  max-radius: 4
+  min-radius: 3         # islands are organic blobs; 3-9 blocks from centre to rim
+  max-radius: 6
   loot-chance: 0.6
-  mobs: true            # animals on grass / mooshrooms on mushroom islands
+  mobs: true            # animals, fish, villagers and nether mobs on wild islands
 
 border:
   particles: true

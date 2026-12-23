@@ -3,7 +3,7 @@
 A Paper plugin that turns a world into a void skyblock world. Every player gets their own island on first join,
 and each island's border is drawn with particles in that player's colour.
 
-**Requires:** Paper 26.4 and Java 26.
+**Requires:** Paper 26.4 (26.1+ should work), Java 25.
 
 ## Build
 
@@ -13,31 +13,68 @@ gradle build
 ```
 The jar ends up in `build/libs/SkyIslands-1.0.0.jar`. Pushing to GitHub also builds it via Actions.
 
-The project compiles against Paper API `26.4.build.+` and uses a Java 26 toolchain.
+If `26.4.build.+` can't be resolved, change `paperVersion` in `gradle.properties`.
 
-## Install
+## Install (important: do this in order)
 
-Drop the jar in `plugins/` and start the server. By default it creates a void world called `skyblock`
-and sends players there.
+1. Stop the server. **Delete the world folder(s)**: `world` (on Paper 26.1+ the nether and end live inside it).
+   A world's terrain is fixed once it's generated, so an old world will never become void.
+2. Drop `SkyIslands-2.0.0.jar` in `plugins/`.
+3. Start the server. On first start the plugin adds `generator: SkyIslands` for your main world and its nether to
+   `bukkit.yml` itself (backup: `bukkit.yml.bak`) and applies it to that same start. If the console says a restart
+   is needed instead, delete the world folder again and start once more.
+4. Check the console: it prints `Overworld: 'world' void=true`. Or run `/skyadmin world` in game.
 
-**Want your MAIN world to be skyblock?** Add this to `bukkit.yml`, set `world-name: world` in
-`plugins/SkyIslands/config.yml`, and use a fresh world folder:
+If the main world isn't void the plugin tells you why in the console and to admins on join, and (by default) runs in a
+separate void world called `skyblock` so you can still play meanwhile.
 
-```yaml
-worlds:
-  world:
-    generator: SkyIslands
-```
+## Host controls (`/skyadmin`, aliases `/sa`, `/sbadmin`; permission `skyislands.admin`)
 
-If you use the main-world setup, also add the nether (default name is `<world>_nether`):
+| Command | What it does |
+|---|---|
+| `/sa start` | Runs the start animation (hype, 3-2-1, GO, everyone flies to their island) and begins the game |
+| `/sa world` | Opens a menu to choose which world the islands are built in (before the game starts) |
+| `/sa world <name>` / `create <name>` / `keep` | Pick a loaded world, create or load a void world, or keep the current one |
+| `/sa stop` | Sends everyone back to the spectator lobby |
+| `/sa stats [player]` | Distance travelled, blocks broken/placed, most-broken blocks |
+| `/sa cam [player]` | Spectate a player (no name = stop) |
+| `/sa preview nether` | Preview the first-time nether intro on yourself |
+| `/sa cine rec <name>` | Record your own flight, then `/sa cine save` |
+| `/sa cine new <name>` / `add [seconds]` / `undo` / `save` | Place keyframes instead |
+| `/sa cine play <name> [all\|player]` / `stop [all]` | Play or stop a cinematic |
+| `/sa cine list` / `info <name>` / `delete <name>` | Manage cinematics |
 
-```yaml
-worlds:
-  world:
-    generator: SkyIslands
-  world_nether:
-    generator: SkyIslands
-```
+To change the prefix, edit the `aliases` of `skyadmin` in `plugin.yml`.
+
+**Choosing the world:** the first time a host joins before the game has started, a menu asks which world the
+islands should be built in (it also marks which worlds are void). The choice is saved. If the world folder gets replaced
+(or islands are saved but missing from the world), the plugin drops back to the lobby, and `/sa start` rebuilds every
+player's island.
+
+**Lobby:** until `/sa start`, everyone who joins is put in spectator and watches a looping overworld scene and
+nether scene (floating island, sun, clouds, portal, fire, ash...). Non-admins ride an automatic orbit camera.
+
+**Cinematics:** record with `/sa cine rec <name>`, fly your shot, `/sa cine save`. A cinematic called `intro` is played
+instead of the built-in start animation, and one called `lobby` replaces the lobby orbit camera.
+Files are in `plugins/SkyIslands/cinematics/`.
+
+**Tracking:** once the game has started, `plugins/SkyIslands/tracking/` gets `movement.csv` (sampled positions),
+`blocks.csv` (every block broken/placed) and `stats.yml`.
+
+**Nether intro:** the first time each player enters the nether they get a short title, sound and flame animation.
+
+## Vanilla-feeling extras
+
+- **Classic starter island:** a natural grass island with a sand patch, an oak tree, bedrock under the middle and the
+  traditional skyblock chest (ice, lava bucket, bone meal, melon slice, pumpkin seeds, sugar cane, cactus, mushrooms,
+  sapling). Change the contents under `starter-chest` in `config.yml`.
+- **Destroyed islands:** if your island is wrecked, you respawn or fall back onto a random other player's island and can
+  build there as their guest until yours is back (or get a fresh one if you're alone).
+- **Wild islands** now look natural and come in many types: meadows, oases, ore rocks, snowy firs, mushroom isles, ponds
+  with fish and frogs, tiny villages with a working villager, monster-spawner dungeons and treasure rocks; in the nether
+  netherrack, soul sand (with nether wart), blackstone and blaze-spawner fortresses.
+- **Airdrops:** every 20 minutes a loot island with a light beam appears near a random player, announced in chat
+  (`/skyadmin airdrop` to trigger one).
 
 ## Features
 

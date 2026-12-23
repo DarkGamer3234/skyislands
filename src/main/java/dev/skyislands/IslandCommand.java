@@ -113,8 +113,19 @@ public final class IslandCommand implements TabExecutor {
             plugin.msg(p, "<red>Your island is being rebuilt, hang on.");
             return;
         }
-        p.teleportAsync(mgr.homeOf(is));
-        plugin.msg(p, "<green>Welcome home!");
+        IslandManager.Spawn spawn = mgr.spawnFor(p);
+        if (spawn == null) {
+            return;
+        }
+        p.teleportAsync(spawn.location());
+        if (spawn.host() != null) {
+            plugin.msg(p, "<yellow>Your island was destroyed, so you were sent to <player>'s island. "
+                    + "You can build there as their guest.", Placeholder.unparsed("player", spawn.host().ownerName));
+        } else if (spawn.rebuilt()) {
+            plugin.msg(p, "<yellow>Your island was destroyed and nobody else is around, so a fresh one was built.");
+        } else {
+            plugin.msg(p, "<green>Welcome home!");
+        }
     }
 
     private void setHome(Player p) {

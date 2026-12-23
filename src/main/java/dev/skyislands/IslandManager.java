@@ -24,17 +24,21 @@ import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 
 public final class IslandManager {
 
     private final SkyIslandsPlugin plugin;
-    private final World world;
+    private World world;
     private World nether;
     private final File dataFile;
 
@@ -44,6 +48,16 @@ public final class IslandManager {
     private final Deque<int[]> freeCenters = new ArrayDeque<>();
     private int nextIndex;
     private int colorIndex;
+    private boolean started;
+    private boolean worldConfirmed;
+    private String savedWorldName;
+    private UUID savedWorldUid;
+    /** Players whose own island is destroyed -> owner of the island they were sent to (they may build there). */
+    private final Map<UUID, UUID> refuge = new HashMap<>();
+    private final Map<UUID, Long> destroyedCheckedAt = new HashMap<>();
+    private final Map<UUID, Boolean> destroyedCache = new HashMap<>();
+    private final Set<UUID> lobbyPlayers = new HashSet<>();
+    private final Set<UUID> netherSeen = new HashSet<>();
 
     private int spacing = 200;
     private int radius = 25;
@@ -74,6 +88,9 @@ public final class IslandManager {
         memberToOwner.clear();
         byCell.clear();
         freeCenters.clear();
+        lobbyPlayers.clear();
+        netherSeen.clear();
+        refuge.clear();
 
         YamlConfiguration y = YamlConfiguration.loadConfiguration(dataFile);
         nextIndex = y.getInt("next-index", 0);
@@ -118,6 +135,42 @@ public final class IslandManager {
                 register(is);
             }
         }
+        ConfigurationSection refugeSec = y.getConfigurationSection("refuge");
+        if (refugeSec != null) {
+            for (String guest : refugeSec.getKeys(false)) {
+                try {
+                    refuge.put(UUID.fromString(guest), UUID.fromString(refugeSec.getString(guest, "")));
+                } catch (IllegalArgumentException ignored) {
+                    // skip
+                }
+            }
+        }
+        started = y.getBoolean("game-started", !byOwner.isEmpty());
+        worldConfirmed = y.getBoolean("world-confirmed", started);
+        savedWorldName = y.getString("target-world");
+        savedWorldUid = null;
+        String uid = y.getString("target-world-uid");
+        if (uid != null) {
+            try {
+                savedWorldUid = UUID.fromString(uid);
+            } catch (IllegalArgumentException ignored) {
+                // skip
+            }
+        }
+        for (String u : y.getStringList("lobby-players")) {
+            try {
+                lobbyPlayers.add(UUID.fromString(u));
+            } catch (IllegalArgumentException ignored) {
+                // skip
+            }
+        }
+        for (String u : y.getStringList("nether-seen")) {
+            try {
+                netherSeen.add(UUID.fromString(u));
+            } catch (IllegalArgumentException ignored) {
+                // skip
+            }
+        }
         world.setSpawnLocation(0, height + 1, 0);
         plugin.getLogger().info("Loaded " + byOwner.size() + " islands.");
     }
@@ -126,6 +179,15 @@ public final class IslandManager {
         YamlConfiguration y = new YamlConfiguration();
         y.set("next-index", nextIndex);
         y.set("color-index", colorIndex);
+        y.set("game-started", started);
+        y.set("world-confirmed", worldConfirmed);
+        y.set("target-world", world.getName());
+        y.set("target-world-uid", world.getUID().toString());
+        for (Map.Entry<UUID, UUID> en : refuge.entrySet()) {
+            y.set("refuge." + en.getKey(), en.getValue().toString());
+        }
+        y.set("lobby-players", lobbyPlayers.stream().map(UUID::toString).toList());
+        y.set("nether-seen", netherSeen.stream().map(UUID::toString).toList());
         List<String> free = new ArrayList<>();
         for (int[] c : freeCenters) {
             free.add(c[0] + "," + c[1]);
@@ -162,6 +224,40 @@ public final class IslandManager {
         return world;
     }
 
+    /** Switches the world islands are built in (call save() afterwards). */
+    public void setWorld(World newWorld) {
+        this.world = newWorld;
+        newWorld.setSpawnLocation(0, height + 1, 0);
+        destroyedCache.clear();
+        destroyedCheckedAt.clear();
+    }
+
+    /** World name and UID that were saved last time (null if none), to detect a replaced world. */
+    public String savedWorldName() {
+        return savedWorldName;
+    }
+
+    public UUID savedWorldUid() {
+        return savedWorldUid;
+    }
+
+    public boolean isWorldConfirmed() {
+        return worldConfirmed;
+    }
+
+    public void setWorldConfirmed(boolean value) {
+        this.worldConfirmed = value;
+    }
+
+    /** Builds the starter island again (e.g. the saved islands don't exist in this world). */
+    public void rebuildStarter(Island is) {
+        resetHome(is);
+        build(is);
+        destroyedCache.remove(is.owner);
+        destroyedCheckedAt.remove(is.owner);
+        save();
+    }
+
     /** The void nether linked to the overworld by portals, or null if disabled. */
     public World nether() {
         return nether;
@@ -177,6 +273,39 @@ public final class IslandManager {
 
     public int radius() {
         return radius;
+    }
+
+    public boolean isStarted() {
+        return started;
+    }
+
+    public void setStarted(boolean value) {
+        this.started = value;
+        save();
+    }
+
+    public void addLobbyPlayer(UUID id) {
+        if (lobbyPlayers.add(id)) {
+            save();
+        }
+    }
+
+    /** @return true if the player was waiting in the lobby. */
+    public boolean removeLobbyPlayer(UUID id) {
+        boolean removed = lobbyPlayers.remove(id);
+        if (removed) {
+            save();
+        }
+        return removed;
+    }
+
+    /** @return true the first time a player is marked as having seen the nether. */
+    public boolean markNetherSeen(UUID id) {
+        boolean added = netherSeen.add(id);
+        if (added) {
+            save();
+        }
+        return added;
     }
 
     public Collection<Island> all() {
@@ -261,8 +390,12 @@ public final class IslandManager {
             return true;
         }
         Island is = islandAt(loc);
-        // Between islands (wild islands, bridges) is free to build on; player islands are members-only.
-        return is == null || is.isMember(p.getUniqueId());
+        // Between islands (wild islands, bridges) is free to build on; player islands are members-only,
+        // except for guests whose own island was destroyed and who were sent here.
+        if (is == null || is.isMember(p.getUniqueId())) {
+            return true;
+        }
+        return is.owner.equals(refuge.get(p.getUniqueId()));
     }
 
     /** True if the chunk starting at (minX, minZ) is near a player-island slot (used or not). */
@@ -347,27 +480,43 @@ public final class IslandManager {
         world.getBlockAt(x, y, z).setType(m, false);
     }
 
-    /** Classic starter island: grass/dirt blob, bedrock, tree and a chest of goodies. */
+    /**
+     * Classic skyblock starter island: a natural grass/dirt island with a sand patch, an oak tree,
+     * bedrock at the bottom and the traditional starter chest. Everything stays solid under the
+     * home spot, the chest and the tree.
+     */
     private void build(Island is) {
+        Random rnd = new Random(is.owner.getMostSignificantBits() ^ (is.centerX * 31L) ^ is.centerZ);
         int cx = is.centerX;
         int cz = is.centerZ;
         int y = height;
-        for (int dx = -3; dx <= 3; dx++) {
-            for (int dz = -3; dz <= 3; dz++) {
-                boolean corner = Math.abs(dx) == 3 && Math.abs(dz) == 3;
-                if (!corner) {
-                    set(cx + dx, y, cz + dz, Material.GRASS_BLOCK);
-                    set(cx + dx, y - 1, cz + dz, Material.DIRT);
-                }
-                if (Math.abs(dx) <= 2 && Math.abs(dz) <= 2) {
-                    set(cx + dx, y - 2, cz + dz, Material.DIRT);
-                }
-                if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) {
-                    set(cx + dx, y - 3, cz + dz, Material.DIRT);
-                }
+
+        IslandShaper.Shape shape = IslandShaper.build(world, rnd, cx, y, cz, 5, 4,
+                (layer, depth, f, r) -> layer == 0 ? Material.GRASS_BLOCK : Material.DIRT);
+
+        // Guarantee the spots we rely on exist and have clear air above them.
+        for (int[] p : new int[][]{{0, 0}, {2, 0}, {-2, -2}}) {
+            set(cx + p[0], y - 1, cz + p[1], Material.DIRT);
+            set(cx + p[0], y, cz + p[1], Material.GRASS_BLOCK);
+            for (int k = 1; k <= 3; k++) {
+                set(cx + p[0], y + k, cz + p[1], Material.AIR);
             }
         }
-        set(cx, y - 3, cz, Material.BEDROCK);
+        // A little sand patch (for cacti and sugar cane).
+        for (IslandShaper.Spot sp : shape.surface) {
+            double dx = sp.x() - (cx - 2);
+            double dz = sp.z() - (cz + 2);
+            if (dx * dx + dz * dz <= 3.2) {
+                set(sp.x(), sp.y(), sp.z(), Material.SAND);
+                set(sp.x(), sp.y() - 1, sp.z(), Material.SAND);
+            }
+        }
+        // Bedrock at the bottom of the centre column.
+        int by = y - 1;
+        while (world.getBlockAt(cx, by - 1, cz).getType().isSolid()) {
+            by--;
+        }
+        set(cx, by, cz, Material.BEDROCK);
 
         Block chestBlock = world.getBlockAt(cx + 2, y + 1, cz);
         chestBlock.setType(Material.CHEST, false);
@@ -379,22 +528,146 @@ public final class IslandManager {
             chest.getBlockInventory().addItem(starterItems());
         }
 
-        world.generateTree(new Location(world, cx - 2, y + 1, cz - 2), TreeType.TREE);
+        if (!world.generateTree(new Location(world, cx - 2, y + 1, cz - 2), TreeType.TREE)) {
+            for (int k = 1; k <= 4; k++) {
+                set(cx - 2, y + k, cz - 2, Material.OAK_LOG);
+            }
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    set(cx - 2 + dx, y + 5, cz - 2 + dz, Material.OAK_LEAVES);
+                    if (dx != 0 || dz != 0) {
+                        set(cx - 2 + dx, y + 4, cz - 2 + dz, Material.OAK_LEAVES);
+                    }
+                }
+            }
+        }
     }
 
-    private static ItemStack[] starterItems() {
-        return new ItemStack[]{
-                new ItemStack(Material.LAVA_BUCKET),
-                new ItemStack(Material.ICE, 2),
-                new ItemStack(Material.OAK_SAPLING, 2),
-                new ItemStack(Material.BONE_MEAL, 3),
-                new ItemStack(Material.SAND, 4),
-                new ItemStack(Material.SUGAR_CANE),
-                new ItemStack(Material.CACTUS),
-                new ItemStack(Material.MELON_SEEDS),
-                new ItemStack(Material.PUMPKIN_SEEDS),
-                new ItemStack(Material.BREAD, 8),
-        };
+    /** The starter chest contents come from config.yml ("starter-chest"), defaulting to the classic skyblock chest. */
+    private ItemStack[] starterItems() {
+        List<ItemStack> items = new ArrayList<>();
+        ConfigurationSection sec = plugin.getConfig().getConfigurationSection("starter-chest");
+        if (sec != null) {
+            for (String key : sec.getKeys(false)) {
+                Material m = Material.matchMaterial(key);
+                int amount = sec.getInt(key, 1);
+                if (m != null && amount > 0) {
+                    items.add(new ItemStack(m, amount));
+                }
+            }
+        }
+        if (items.isEmpty()) {
+            items.add(new ItemStack(Material.LAVA_BUCKET));
+            items.add(new ItemStack(Material.ICE, 2));
+            items.add(new ItemStack(Material.BONE_MEAL));
+            items.add(new ItemStack(Material.MELON_SLICE));
+            items.add(new ItemStack(Material.PUMPKIN_SEEDS));
+            items.add(new ItemStack(Material.SUGAR_CANE));
+            items.add(new ItemStack(Material.CACTUS));
+            items.add(new ItemStack(Material.RED_MUSHROOM));
+            items.add(new ItemStack(Material.BROWN_MUSHROOM));
+            items.add(new ItemStack(Material.OAK_SAPLING));
+        }
+        return items.toArray(new ItemStack[0]);
+    }
+
+    // ------------------------------------------------------------------ destroyed islands
+
+    public record Spawn(Location location, Island host, boolean rebuilt) {
+    }
+
+    /** True when (almost) nothing solid is left of the island, e.g. it was blown up or mined away. */
+    public boolean isDestroyed(Island is) {
+        int need = Math.max(1, plugin.getConfig().getInt("destroyed.solid-block-threshold", 8));
+        int found = 0;
+        int minX = is.centerX - radius;
+        int maxX = is.centerX + radius;
+        int minZ = is.centerZ - radius;
+        int maxZ = is.centerZ + radius;
+        int minY = world.getMinHeight();
+        for (int chunkX = minX >> 4; chunkX <= maxX >> 4; chunkX++) {
+            for (int chunkZ = minZ >> 4; chunkZ <= maxZ >> 4; chunkZ++) {
+                ChunkSnapshot snap = world.getChunkAt(chunkX, chunkZ).getChunkSnapshot(true, false, false);
+                for (int lx = 0; lx < 16; lx++) {
+                    int x = (chunkX << 4) + lx;
+                    if (x < minX || x > maxX) {
+                        continue;
+                    }
+                    for (int lz = 0; lz < 16; lz++) {
+                        int z = (chunkZ << 4) + lz;
+                        if (z < minZ || z > maxZ) {
+                            continue;
+                        }
+                        int top = snap.getHighestBlockYAt(lx, lz);
+                        for (int yy = minY; yy <= top; yy++) {
+                            if (snap.getBlockType(lx, yy, lz).isSolid() && ++found >= need) {
+                                return false;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    private boolean isDestroyedCached(Island is) {
+        long now = System.currentTimeMillis();
+        Long at = destroyedCheckedAt.get(is.owner);
+        if (at != null && now - at < 8000L) {
+            return destroyedCache.getOrDefault(is.owner, false);
+        }
+        boolean d = isDestroyed(is);
+        destroyedCheckedAt.put(is.owner, now);
+        destroyedCache.put(is.owner, d);
+        return d;
+    }
+
+    /**
+     * Where this player should (re)appear: their own island home, or - if their island has been
+     * destroyed - a random other player's island, where they become a building guest.
+     */
+    public Spawn spawnFor(Player p) {
+        UUID id = p.getUniqueId();
+        Island own = getIsland(id);
+        if (own == null) {
+            return null;
+        }
+        if (!isDestroyedCached(own)) {
+            if (refuge.remove(id) != null) {
+                save();
+            }
+            return new Spawn(homeOf(own), null, false);
+        }
+        List<Island> candidates = new ArrayList<>();
+        for (Island other : byOwner.values()) {
+            if (!other.owner.equals(own.owner) && !other.resetting) {
+                candidates.add(other);
+            }
+        }
+        Collections.shuffle(candidates);
+        int tries = 0;
+        for (Island other : candidates) {
+            if (tries++ >= 12) {
+                break;
+            }
+            if (isDestroyedCached(other)) {
+                continue;
+            }
+            refuge.put(id, other.owner);
+            save();
+            return new Spawn(homeOf(other), other, false);
+        }
+        if (plugin.getConfig().getBoolean("destroyed.rebuild-if-alone", true)) {
+            build(own);
+            destroyedCache.put(own.owner, false);
+            destroyedCheckedAt.put(own.owner, System.currentTimeMillis());
+            if (refuge.remove(id) != null) {
+                save();
+            }
+            return new Spawn(homeOf(own), null, true);
+        }
+        return new Spawn(homeOf(own), null, false);
     }
 
     // ------------------------------------------------------------------ members

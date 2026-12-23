@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "dev.skyislands"
-version = "1.0.0"
+version = "2.0.0"
 
 val paperVersion: String by project
 
@@ -17,7 +17,7 @@ dependencies {
 }
 
 java {
-    toolchain.languageVersion.set(JavaLanguageVersion.of(26))
+    toolchain.languageVersion.set(JavaLanguageVersion.of(25))
 }
 
 tasks {
