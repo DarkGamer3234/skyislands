@@ -39,12 +39,17 @@ public final class WildIslandListener implements Listener {
 
     private enum Type {
         MEADOW, DESERT, ORE, SNOW, MUSHROOM, POND, VILLAGE, DUNGEON, TREASURE,
+        JUNGLE, CHERRY, SWAMP, BADLANDS, LUSH, RUINS,
         NETHERRACK, SOUL, BLACKSTONE, FORTRESS
     }
 
     // Duplicates make a type more common.
     private static final Type[] OVERWORLD = {Type.MEADOW, Type.MEADOW, Type.DESERT, Type.ORE, Type.SNOW,
-            Type.MUSHROOM, Type.POND, Type.VILLAGE, Type.DUNGEON, Type.TREASURE};
+            Type.MUSHROOM, Type.POND, Type.VILLAGE, Type.DUNGEON, Type.TREASURE,
+            Type.JUNGLE, Type.CHERRY, Type.SWAMP, Type.BADLANDS, Type.LUSH, Type.RUINS};
+    private static final Material[] BADLANDS_BANDS = {Material.ORANGE_TERRACOTTA, Material.TERRACOTTA,
+            Material.YELLOW_TERRACOTTA, Material.WHITE_TERRACOTTA, Material.BROWN_TERRACOTTA,
+            Material.RED_TERRACOTTA};
     private static final Type[] NETHER = {Type.NETHERRACK, Type.NETHERRACK, Type.SOUL, Type.BLACKSTONE,
             Type.FORTRESS, Type.TREASURE};
 
@@ -136,6 +141,11 @@ public final class WildIslandListener implements Listener {
         int cz = (chunkZ << 4) + 8;
         boolean mobs = c.getBoolean("wild-islands.mobs", true);
         double lootChance = c.getDouble("wild-islands.loot-chance", 0.6);
+        if (rnd.nextInt(100) < c.getInt("wild-islands.grand-chance", 6)) {
+            // A rare, much bigger island that always has a chest.
+            r = Math.min(10, rMax + 3);
+            lootChance = 1.0;
+        }
 
         try {
             switch (type) {
@@ -152,6 +162,12 @@ public final class WildIslandListener implements Listener {
                 case SOUL -> soul(w, rnd, cx, y, cz, r, lootChance);
                 case BLACKSTONE -> blackstone(w, rnd, cx, y, cz, r, mobs, lootChance);
                 case FORTRESS -> fortress(w, rnd, cx, y, cz, Math.max(r, 5));
+                case JUNGLE -> jungle(w, rnd, cx, y, cz, r, mobs, lootChance);
+                case CHERRY -> cherry(w, rnd, cx, y, cz, r, mobs, lootChance);
+                case SWAMP -> swamp(w, rnd, cx, y, cz, Math.max(r, 4), mobs, lootChance);
+                case BADLANDS -> badlands(w, rnd, cx, y, cz, r, lootChance);
+                case LUSH -> lush(w, rnd, cx, y, cz, Math.max(r, 4), mobs, lootChance);
+                case RUINS -> ruins(w, rnd, cx, y, cz, Math.max(r, 5));
                 default -> {
                 }
             }
@@ -263,6 +279,7 @@ public final class WildIslandListener implements Listener {
         Shape s = IslandShaper.build(w, rnd, cx, y, cz, r, Math.max(3, r - 1), grass(true));
         trees(w, rnd, s, 1 + rnd.nextInt(r >= 5 ? 3 : 2), 0.6, TreeType.TREE, TreeType.BIRCH);
         flora(w, rnd, s, r * 3);
+        underside(w, rnd, s, Material.HANGING_ROOTS, r);
         if (mobs) {
             EntityType[] animals = {EntityType.SHEEP, EntityType.COW, EntityType.PIG, EntityType.CHICKEN};
             int count = 1 + rnd.nextInt(3);
@@ -507,6 +524,154 @@ public final class WildIslandListener implements Listener {
         }
     }
 
+    // ------------------------------------------------------------------ more overworld islands
+
+    private void jungle(World w, Random rnd, int cx, int y, int cz, int r, boolean mobs, double lootChance) {
+        Shape s = IslandShaper.build(w, rnd, cx, y, cz, r, Math.max(3, r - 1), jungleGround());
+        trees(w, rnd, s, 2 + rnd.nextInt(2), 0.65, TreeType.SMALL_JUNGLE, TreeType.JUNGLE_BUSH);
+        for (int i = 0; i < 2; i++) {
+            Spot m = s.take(rnd, 0.0, 0.9);
+            if (m != null && w.getBlockAt(m.x(), m.y() + 1, m.z()).getType().isAir()) {
+                IslandShaper.put(w, m.x(), m.y() + 1, m.z(), Material.MELON);
+            }
+        }
+        for (int i = 0; i < 2; i++) {
+            Spot b = s.take(rnd, 0.2, 0.9);
+            if (b != null) {
+                int h = 2 + rnd.nextInt(3);
+                for (int k = 1; k <= h; k++) {
+                    IslandShaper.put(w, b.x(), b.y() + k, b.z(), Material.BAMBOO);
+                }
+            }
+        }
+        groundCover(w, rnd, s, r * 3, Material.FERN, Material.SHORT_GRASS, Material.SHORT_GRASS);
+        underside(w, rnd, s, Material.HANGING_ROOTS, r + 2);
+        if (mobs) {
+            spawn(w, EntityType.PARROT, s.take(rnd, 0.0, 0.7));
+            if (rnd.nextBoolean()) {
+                spawn(w, EntityType.PARROT, s.take(rnd, 0.0, 0.7));
+            }
+            if (rnd.nextInt(100) < 40) {
+                spawn(w, EntityType.OCELOT, s.take(rnd, 0.0, 0.7));
+            }
+        }
+        maybeChest(w, rnd, s, Loot.OVERWORLD, lootChance, 3 + rnd.nextInt(4));
+    }
+
+    private void cherry(World w, Random rnd, int cx, int y, int cz, int r, boolean mobs, double lootChance) {
+        Shape s = IslandShaper.build(w, rnd, cx, y, cz, r, Math.max(3, r - 1), grass(false));
+        trees(w, rnd, s, 1 + rnd.nextInt(r >= 5 ? 3 : 2), 0.6, TreeType.CHERRY, TreeType.CHERRY);
+        for (int i = 0; i < r * 2; i++) {
+            Spot p = s.take(rnd, 0.0, 0.92);
+            if (p != null && w.getBlockAt(p.x(), p.y() + 1, p.z()).getType().isAir()
+                    && growsFlora(w.getBlockAt(p.x(), p.y(), p.z()).getType())) {
+                IslandShaper.put(w, p.x(), p.y() + 1, p.z(), Material.PINK_PETALS);
+            }
+        }
+        groundCover(w, rnd, s, r * 2, Material.PINK_TULIP, Material.SHORT_GRASS, Material.SHORT_GRASS);
+        underside(w, rnd, s, Material.HANGING_ROOTS, r);
+        if (mobs) {
+            EntityType[] animals = {EntityType.SHEEP, EntityType.RABBIT, EntityType.BEE, EntityType.BEE};
+            int count = 1 + rnd.nextInt(3);
+            for (int i = 0; i < count; i++) {
+                spawn(w, animals[rnd.nextInt(animals.length)], s.take(rnd, 0.0, 0.7));
+            }
+        }
+        maybeChest(w, rnd, s, Loot.OVERWORLD, lootChance, 3 + rnd.nextInt(4));
+    }
+
+    private void swamp(World w, Random rnd, int cx, int y, int cz, int r, boolean mobs, double lootChance) {
+        Shape s = IslandShaper.build(w, rnd, cx, y, cz, r, Math.max(3, r - 1), swampGround());
+        List<Spot> water = pool(w, rnd, s, 0.4, 50);
+        caneBeside(w, rnd, s, water, 5);
+        trees(w, rnd, s, 1 + rnd.nextInt(2), 0.7, TreeType.SWAMP, TreeType.SWAMP);
+        groundCover(w, rnd, s, r * 2, Material.SHORT_GRASS, Material.BLUE_ORCHID, Material.BROWN_MUSHROOM);
+        underside(w, rnd, s, Material.HANGING_ROOTS, r);
+        if (mobs) {
+            int frogs = 1 + rnd.nextInt(2);
+            for (int i = 0; i < frogs; i++) {
+                spawn(w, EntityType.FROG, s.take(rnd, 0.4, 0.8));
+            }
+        }
+        maybeChest(w, rnd, s, Loot.OVERWORLD, lootChance, 3 + rnd.nextInt(4));
+    }
+
+    private void badlands(World w, Random rnd, int cx, int y, int cz, int r, double lootChance) {
+        Shape s = IslandShaper.build(w, rnd, cx, y, cz, r, r + 1, badlandsGround());
+        List<Spot> cacti = new ArrayList<>();
+        int wanted = 1 + rnd.nextInt(2);
+        for (int i = 0; i < wanted; i++) {
+            Spot c = s.take(rnd, 0.3, 0.9);
+            if (c == null || tooClose(c, cacti, 4)) {
+                continue;
+            }
+            cacti.add(c);
+            int h = 1 + rnd.nextInt(3);
+            for (int k = 1; k <= h; k++) {
+                IslandShaper.put(w, c.x(), c.y() + k, c.z(), Material.CACTUS);
+            }
+        }
+        for (int i = 0; i < 3; i++) {
+            Spot b = s.take(rnd, 0.0, 0.95);
+            if (b != null) {
+                IslandShaper.put(w, b.x(), b.y() + 1, b.z(), Material.DEAD_BUSH);
+            }
+        }
+        maybeChest(w, rnd, s, Loot.OVERWORLD, lootChance, 3 + rnd.nextInt(4));
+    }
+
+    private void lush(World w, Random rnd, int cx, int y, int cz, int r, boolean mobs, double lootChance) {
+        Shape s = IslandShaper.build(w, rnd, cx, y, cz, r, Math.max(3, r - 1), lushGround());
+        trees(w, rnd, s, 1, 0.5, TreeType.AZALEA, TreeType.AZALEA);
+        List<Spot> water = pool(w, rnd, s, 0.28, 0);
+        int bushes = 2 + rnd.nextInt(2);
+        for (int i = 0; i < bushes; i++) {
+            Spot b = s.take(rnd, 0.2, 0.9);
+            if (b != null && w.getBlockAt(b.x(), b.y() + 1, b.z()).getType().isAir()) {
+                IslandShaper.put(w, b.x(), b.y() + 1, b.z(),
+                        rnd.nextBoolean() ? Material.AZALEA : Material.FLOWERING_AZALEA);
+            }
+        }
+        groundCover(w, rnd, s, r * 3, Material.MOSS_CARPET, Material.MOSS_CARPET, Material.SHORT_GRASS);
+        underside(w, rnd, s, Material.SPORE_BLOSSOM, 3);
+        underside(w, rnd, s, Material.HANGING_ROOTS, r);
+        if (mobs && !water.isEmpty()) {
+            Spot wp = water.get(rnd.nextInt(water.size()));
+            w.spawnEntity(new Location(w, wp.x() + 0.5, wp.y() + 0.2, wp.z() + 0.5), EntityType.AXOLOTL);
+        }
+        maybeChest(w, rnd, s, Loot.OVERWORLD, lootChance, 3 + rnd.nextInt(4));
+    }
+
+    /** A crumbling stone-brick tower: broken walls, cobwebs, a chest and sometimes a skeleton spawner. */
+    private void ruins(World w, Random rnd, int cx, int y, int cz, int r) {
+        IslandShaper.build(w, rnd, cx, y, cz, r, Math.max(3, r - 1), ruinGround());
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                int cheb = Math.max(Math.abs(dx), Math.abs(dz));
+                IslandShaper.put(w, cx + dx, y - 1, cz + dz, Material.STONE);
+                IslandShaper.put(w, cx + dx, y, cz + dz, brick(rnd));
+                for (int k = 1; k <= 5; k++) {
+                    Material m = Material.AIR;
+                    if (cheb == 2 && k <= 4 && rnd.nextDouble() < 0.95 - 0.22 * (k - 1)) {
+                        m = brick(rnd);
+                    }
+                    IslandShaper.put(w, cx + dx, y + k, cz + dz, m);
+                }
+            }
+        }
+        IslandShaper.put(w, cx, y + 1, cz + 2, Material.AIR);
+        IslandShaper.put(w, cx, y + 2, cz + 2, Material.AIR);
+        for (int i = 0; i < 2; i++) {
+            IslandShaper.put(w, cx + rnd.nextInt(3) - 1, y + 3, cz + rnd.nextInt(3) - 1, Material.COBWEB);
+        }
+        chestAt(w, rnd, cx - 1, y + 1, cz - 1, Loot.DUNGEON, 4 + rnd.nextInt(3));
+        if (rnd.nextInt(100) < 35) {
+            spawner(w, cx + 1, y + 1, cz + 1, EntityType.SKELETON);
+        } else {
+            chestAt(w, rnd, cx + 1, y + 1, cz + 1, Loot.TREASURE, 3 + rnd.nextInt(3));
+        }
+    }
+
     // ------------------------------------------------------------------ nether islands
 
     private void netherrack(World w, Random rnd, int cx, int y, int cz, int r, boolean mobs, double lootChance) {
@@ -561,6 +726,107 @@ public final class WildIslandListener implements Listener {
 
     // ------------------------------------------------------------------ helpers
 
+    private static Palette jungleGround() {
+        return (layer, depth, f, rnd) -> {
+            if (layer == 0) return rnd.nextInt(10) < 3 ? Material.PODZOL : Material.GRASS_BLOCK;
+            if (layer <= 2) return Material.DIRT;
+            return rnd.nextInt(10) == 0 ? Material.MOSSY_COBBLESTONE : Material.STONE;
+        };
+    }
+
+    private static Palette swampGround() {
+        return (layer, depth, f, rnd) -> {
+            if (layer == 0) return Material.GRASS_BLOCK;
+            if (layer <= 2) return rnd.nextInt(5) == 0 ? Material.CLAY : Material.DIRT;
+            return Material.STONE;
+        };
+    }
+
+    private static Palette badlandsGround() {
+        return (layer, depth, f, rnd) -> {
+            if (layer == 0) return Material.RED_SAND;
+            if (rnd.nextInt(45) == 0) return Material.GOLD_ORE;
+            return BADLANDS_BANDS[layer % BADLANDS_BANDS.length];
+        };
+    }
+
+    private static Palette lushGround() {
+        return (layer, depth, f, rnd) -> {
+            if (layer == 0) return Material.MOSS_BLOCK;
+            if (layer <= 2) return rnd.nextInt(4) == 0 ? Material.CLAY : Material.DIRT;
+            return Material.STONE;
+        };
+    }
+
+    private static Palette ruinGround() {
+        return (layer, depth, f, rnd) -> {
+            if (layer == 0) return brick(rnd);
+            return rnd.nextInt(4) == 0 ? Material.COBBLESTONE : Material.STONE;
+        };
+    }
+
+    private static Material brick(Random rnd) {
+        int roll = rnd.nextInt(100);
+        if (roll < 45) return Material.STONE_BRICKS;
+        if (roll < 80) return Material.MOSSY_STONE_BRICKS;
+        return Material.CRACKED_STONE_BRICKS;
+    }
+
+    private static boolean growsFlora(Material m) {
+        return m == Material.GRASS_BLOCK || m == Material.PODZOL || m == Material.MOSS_BLOCK;
+    }
+
+    /** Scatters the given plants (one chosen at random per spot) on grassy ground. */
+    private void groundCover(World w, Random rnd, Shape s, int attempts, Material... plants) {
+        for (int i = 0; i < attempts; i++) {
+            Spot p = s.take(rnd, 0.0, 0.92);
+            if (p == null) {
+                return;
+            }
+            Block above = w.getBlockAt(p.x(), p.y() + 1, p.z());
+            if (!above.getType().isAir() || !growsFlora(w.getBlockAt(p.x(), p.y(), p.z()).getType())) {
+                continue;
+            }
+            above.setType(plants[rnd.nextInt(plants.length)], false);
+        }
+    }
+
+    /** Turns the middle of the island into a small pool; returns the water spots. */
+    private List<Spot> pool(World w, Random rnd, Shape s, double maxDist, int lilyPercent) {
+        List<Spot> water = new ArrayList<>();
+        Spot p;
+        while ((p = s.take(rnd, 0.0, maxDist)) != null) {
+            IslandShaper.put(w, p.x(), p.y(), p.z(), Material.WATER);
+            water.add(p);
+            if (lilyPercent > 0 && rnd.nextInt(100) < lilyPercent) {
+                IslandShaper.put(w, p.x(), p.y() + 1, p.z(), Material.LILY_PAD);
+            }
+        }
+        return water;
+    }
+
+    private void caneBeside(World w, Random rnd, Shape s, List<Spot> water, int tries) {
+        for (int i = 0; i < tries; i++) {
+            Spot c = s.take(rnd, 0.3, 0.75);
+            if (c != null && nextToWater(c, water)) {
+                int h = 1 + rnd.nextInt(3);
+                for (int k = 1; k <= h; k++) {
+                    IslandShaper.put(w, c.x(), c.y() + k, c.z(), Material.SUGAR_CANE);
+                }
+            }
+        }
+    }
+
+    /** Hangs something (roots, spore blossoms...) from the underside of the island. */
+    private void underside(World w, Random rnd, Shape s, Material m, int count) {
+        for (int i = 0; i < count; i++) {
+            Spot b = s.takeBottom(rnd, 0.1, 0.8);
+            if (b != null && w.getBlockAt(b.x(), b.y() - 1, b.z()).getType().isAir()) {
+                IslandShaper.put(w, b.x(), b.y() - 1, b.z(), m);
+            }
+        }
+    }
+
     private static Material mossy(Random rnd) {
         return rnd.nextInt(3) == 0 ? Material.MOSSY_COBBLESTONE : Material.COBBLESTONE;
     }
@@ -606,7 +872,7 @@ public final class WildIslandListener implements Listener {
                 return;
             }
             Block above = w.getBlockAt(p.x(), p.y() + 1, p.z());
-            if (!above.getType().isAir() || w.getBlockAt(p.x(), p.y(), p.z()).getType() != Material.GRASS_BLOCK) {
+            if (!above.getType().isAir() || !growsFlora(w.getBlockAt(p.x(), p.y(), p.z()).getType())) {
                 continue;
             }
             above.setType(rnd.nextInt(3) == 0 ? FLOWERS[rnd.nextInt(FLOWERS.length)] : Material.SHORT_GRASS, false);

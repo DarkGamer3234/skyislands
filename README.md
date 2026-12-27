@@ -19,7 +19,7 @@ If `26.4.build.+` can't be resolved, change `paperVersion` in `gradle.properties
 
 1. Stop the server. **Delete the world folder(s)**: `world` (on Paper 26.1+ the nether and end live inside it).
    A world's terrain is fixed once it's generated, so an old world will never become void.
-2. Drop `SkyIslands-2.0.0.jar` in `plugins/`.
+2. Drop `SkyIslands-3.1.0.jar` in `plugins/`.
 3. Start the server. On first start the plugin adds `generator: SkyIslands` for your main world and its nether to
    `bukkit.yml` itself (backup: `bukkit.yml.bak`) and applies it to that same start. If the console says a restart
    is needed instead, delete the world folder again and start once more.
@@ -63,6 +63,24 @@ Files are in `plugins/SkyIslands/cinematics/`.
 
 **Nether intro:** the first time each player enters the nether they get a short title, sound and flame animation.
 
+## What's new in 3.1
+
+- **Loot drop timer:** a boss bar shows the time until the next drop (then switches to "landing in Ns" once one is
+  inbound). Each player can hide it with `/island bossbar`, and you can turn it off for everyone with
+  `airdrops.bossbar: false` in `config.yml` (then `/island reload`).
+
+## What's new in 3.0
+
+- **Loot drops with tiers:** supply, rare, legendary (guarded by pillagers), plus a farmer's crate (seeds, saplings, spawn
+  eggs) and a miner's crate (ores, tools). Each is announced "inbound" with a light beam visible from far away, then
+  lands near a random player. `/skyadmin airdrop [tier]` triggers one.
+- **Wandering trader island:** every 45 minutes a trader with two llamas camps on a little island for 15 minutes
+  (`/skyadmin trader`).
+- **Challenges:** 12 classic skyblock challenges with one-time rewards (`/island challenges`, `/island complete [id]`),
+  fully editable in `config.yml`.
+- **Six more island types:** jungle, cherry grove, swamp, badlands, lush cave and crumbling stone ruins. Islands now hang
+  roots and spore blossoms underneath, and about 6% of wild islands are huge "grand" islands that always have a chest.
+
 ## Vanilla-feeling extras
 
 - **Classic starter island:** a natural grass island with a sand patch, an oak tree, bedrock under the middle and the
@@ -100,6 +118,8 @@ Files are in `plugins/SkyIslands/cinematics/`.
 | `/is invite <player>` / `accept` / `leave` / `kick <player>` | Teams |
 | `/is info [player]` / `level` / `top` | Stats |
 | `/is border` | Toggle border particles for yourself |
+| `/is bossbar` | Show or hide the loot drop countdown bar |
+| `/is challenges` / `complete <id>` | Classic skyblock challenges with rewards |
 | `/is reload` | Reload config (`skyislands.admin`) |
 
 ## Notes

@@ -26,6 +26,8 @@ public final class SkyIslandsPlugin extends JavaPlugin {
     private GameManager game;
     private TrackingManager tracking;
     private AirdropManager airdrops;
+    private TraderManager traders;
+    private ChallengeManager challenges;
     private WorldPicker picker;
 
     private boolean bukkitYmlChanged;
@@ -46,6 +48,9 @@ public final class SkyIslandsPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (airdrops != null) {
+            airdrops.shutdown();
+        }
         if (cinematics != null) {
             cinematics.shutdown();
         }
@@ -131,6 +136,10 @@ public final class SkyIslandsPlugin extends JavaPlugin {
 
             airdrops = new AirdropManager(this, manager);
             airdrops.start();
+            traders = new TraderManager(this, manager);
+            traders.start();
+            challenges = new ChallengeManager(this);
+            challenges.load();
 
             picker = new WorldPicker(this, manager, game);
             getServer().getPluginManager().registerEvents(picker, this);
@@ -145,13 +154,13 @@ public final class SkyIslandsPlugin extends JavaPlugin {
 
             PluginCommand cmd = getCommand("island");
             if (cmd != null) {
-                IslandCommand ic = new IslandCommand(this, manager, borderTask);
+                IslandCommand ic = new IslandCommand(this, manager, borderTask, challenges, airdrops);
                 cmd.setExecutor(ic);
                 cmd.setTabCompleter(ic);
             }
             PluginCommand admin = getCommand("skyadmin");
             if (admin != null) {
-                AdminCommand ac = new AdminCommand(this, game, cinematics, tracking, airdrops, picker);
+                AdminCommand ac = new AdminCommand(this, game, cinematics, tracking, airdrops, picker, traders);
                 admin.setExecutor(ac);
                 admin.setTabCompleter(ac);
             }

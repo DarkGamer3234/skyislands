@@ -30,12 +30,30 @@ final class IslandShaper {
         final int y;
         final int cz;
         final List<Spot> surface;
+        /** The lowest block of each column (hang roots, blossoms etc. one block below). */
+        final List<Spot> bottoms;
 
-        Shape(int cx, int y, int cz, List<Spot> surface) {
+        Shape(int cx, int y, int cz, List<Spot> surface, List<Spot> bottoms) {
             this.cx = cx;
             this.y = y;
             this.cz = cz;
             this.surface = surface;
+            this.bottoms = bottoms;
+        }
+
+        /** Removes and returns a random underside spot between the two rim distances, or null. */
+        Spot takeBottom(Random rnd, double minDist, double maxDist) {
+            List<Integer> candidates = new ArrayList<>();
+            for (int i = 0; i < bottoms.size(); i++) {
+                double d = bottoms.get(i).dist();
+                if (d >= minDist && d <= maxDist) {
+                    candidates.add(i);
+                }
+            }
+            if (candidates.isEmpty()) {
+                return null;
+            }
+            return bottoms.remove(candidates.get(rnd.nextInt(candidates.size())).intValue());
         }
 
         /** Removes and returns a random surface spot between the two rim distances, or null. */
@@ -80,6 +98,7 @@ final class IslandShaper {
         double a2 = 0.08 + rnd.nextDouble() * 0.08;
         int reach = (int) Math.ceil(radius * (1 + a1 + a2)) + 1;
         List<Spot> surface = new ArrayList<>();
+        List<Spot> bottoms = new ArrayList<>();
 
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dz = -reach; dz <= reach; dz++) {
@@ -103,9 +122,10 @@ final class IslandShaper {
                     }
                 }
                 surface.add(new Spot(cx + dx, top, cz + dz, f));
+                bottoms.add(new Spot(cx + dx, top - depth + 1, cz + dz, f));
             }
         }
-        return new Shape(cx, y, cz, surface);
+        return new Shape(cx, y, cz, surface, bottoms);
     }
 
     static void put(World w, int x, int y, int z, Material m) {

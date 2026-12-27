@@ -62,10 +62,118 @@ destroyed:
   solid-block-threshold: 8
   rebuild-if-alone: true   # nobody else to go to? build a fresh starter island instead
 
-# Every so often a loot island (chest + light beam) appears near a random player, announced in chat.
+# Loot drops: a crate island is announced ("inbound" + a light beam you can see from far away), then lands
+# near a random player. Tiers: supply, rare, legendary (guarded by pillagers), farmer's crate (seeds, saplings,
+# spawn eggs) and miner's crate (ores, tools). /skyadmin airdrop [tier] triggers one right now.
 airdrops:
   enabled: true
-  interval-minutes: 20     # /skyadmin airdrop triggers one right now
+  interval-minutes: 20
+  bossbar: true            # countdown boss bar for the next drop (players can hide it with /island bossbar)
+  warning-seconds: 30      # how long the beam shows before it lands
+  guards: true             # legendary drops are guarded
+  weights:                 # how often each tier is picked
+    supply: 55
+    rare: 25
+    legendary: 5
+    farmer: 8
+    miner: 7
+
+# Now and then a wandering trader sets up camp on a little island with a campfire and two llamas.
+trader-island:
+  enabled: true
+  interval-minutes: 45
+  stay-minutes: 15
+
+# Classic skyblock challenges: gather the items, then /island complete [id]. One-time rewards.
+challenges:
+  cobble_gen:
+    name: "Cobblestone Generator"
+    requires:
+      COBBLESTONE: 64
+    rewards:
+      IRON_INGOT: 4
+    xp: 30
+  lumberjack:
+    name: "Lumberjack"
+    requires:
+      OAK_LOG: 32
+    rewards:
+      BONE_MEAL: 8
+      OAK_SAPLING: 4
+    xp: 30
+  wheat_farmer:
+    name: "Wheat Farmer"
+    requires:
+      WHEAT: 16
+    rewards:
+      BREAD: 8
+      BONE_MEAL: 6
+    xp: 30
+  melon_man:
+    name: "Melon Man"
+    requires:
+      MELON_SLICE: 16
+    rewards:
+      MELON_SEEDS: 4
+      PUMPKIN_SEEDS: 4
+    xp: 30
+  sugar_rush:
+    name: "Sugar Rush"
+    requires:
+      SUGAR_CANE: 12
+    rewards:
+      SAND: 8
+      CACTUS: 2
+    xp: 30
+  cactus_garden:
+    name: "Cactus Garden"
+    requires:
+      CACTUS: 8
+    rewards:
+      EMERALD: 1
+    xp: 40
+  iron_age:
+    name: "Iron Age"
+    requires:
+      IRON_INGOT: 16
+    rewards:
+      DIAMOND: 1
+    xp: 50
+  gold_rush:
+    name: "Gold Rush"
+    requires:
+      GOLD_INGOT: 8
+    rewards:
+      EMERALD: 3
+    xp: 50
+  diamond_dreams:
+    name: "Diamond Dreams"
+    requires:
+      DIAMOND: 5
+    rewards:
+      GOLDEN_APPLE: 2
+    xp: 100
+  nether_explorer:
+    name: "Nether Explorer"
+    requires:
+      BLAZE_ROD: 4
+    rewards:
+      ENDER_PEARL: 4
+    xp: 100
+  wart_farmer:
+    name: "Wart Farmer"
+    requires:
+      NETHER_WART: 8
+    rewards:
+      GLOWSTONE_DUST: 8
+    xp: 60
+  bone_collector:
+    name: "Bone Collector"
+    requires:
+      BONE: 16
+    rewards:
+      BONE_MEAL: 16
+    xp: 40
 
 # Max players per island (owner included).
 max-team-size: 4
@@ -89,6 +197,7 @@ wild-islands:
   min-radius: 3         # islands are organic blobs; 3-9 blocks from centre to rim
   max-radius: 6
   loot-chance: 0.6
+  grand-chance: 6       # percent of wild islands that are much bigger and always have a chest
   mobs: true            # animals, fish, villagers and nether mobs on wild islands
 
 border:

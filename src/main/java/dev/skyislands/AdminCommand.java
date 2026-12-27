@@ -14,7 +14,7 @@ import java.util.Locale;
 /** Host controls: /skyadmin start|stop|cine|stats|preview|cam */
 public final class AdminCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("start", "stop", "cine", "stats", "preview", "cam", "world", "airdrop", "help");
+    private static final List<String> SUBS = List.of("start", "stop", "cine", "stats", "preview", "cam", "world", "airdrop", "trader", "help");
     private static final List<String> CINE_SUBS = List.of(
             "rec", "new", "add", "undo", "save", "cancel", "play", "stop", "list", "info", "delete");
 
@@ -24,10 +24,12 @@ public final class AdminCommand implements TabExecutor {
     private final TrackingManager tracking;
     private final AirdropManager airdrops;
     private final WorldPicker picker;
+    private final TraderManager traders;
 
     public AdminCommand(SkyIslandsPlugin plugin, GameManager game, CinematicManager cine, TrackingManager tracking,
-                        AirdropManager airdrops, WorldPicker picker) {
+                        AirdropManager airdrops, WorldPicker picker, TraderManager traders) {
         this.picker = picker;
+        this.traders = traders;
         this.plugin = plugin;
         this.game = game;
         this.cine = cine;
@@ -49,7 +51,24 @@ public final class AdminCommand implements TabExecutor {
             case "world" -> worldCmd(sender, args);
             case "airdrop" -> {
                 Player p = needPlayer(sender);
-                if (p != null && !airdrops.drop(p)) {
+                if (p != null) {
+                    AirdropManager.Tier tier = null;
+                    if (args.length > 1) {
+                        try {
+                            tier = AirdropManager.Tier.valueOf(args[1].toUpperCase(Locale.ROOT));
+                        } catch (IllegalArgumentException e) {
+                            plugin.msg(p, "<red>Tiers: supply, rare, legendary, farmer, miner");
+                            return true;
+                        }
+                    }
+                    if (!airdrops.drop(p, tier)) {
+                        plugin.msg(p, "<red>Couldn't find a free spot, try again.");
+                    }
+                }
+            }
+            case "trader" -> {
+                Player p = needPlayer(sender);
+                if (p != null && !traders.spawn(p)) {
                     plugin.msg(p, "<red>Couldn't find a free spot, try again.");
                 }
             }
@@ -65,7 +84,8 @@ public final class AdminCommand implements TabExecutor {
         plugin.msg(s, "<white>/skyadmin stats [player]</white> - distance walked and blocks broken");
         plugin.msg(s, "<white>/skyadmin cam [player]</white> - spectate a player (no name = stop)");
         plugin.msg(s, "<white>/skyadmin world [name]</white> - choose which world the islands are built in (before start)");
-        plugin.msg(s, "<white>/skyadmin airdrop</white> - drop a loot island near you right now");
+        plugin.msg(s, "<white>/skyadmin airdrop [supply|rare|legendary|farmer|miner]</white> - drop a loot island near you now");
+        plugin.msg(s, "<white>/skyadmin trader</white> - set up a wandering trader island near you");
         plugin.msg(s, "<white>/skyadmin preview nether</white> - preview the nether intro on yourself");
         plugin.msg(s, "<white>/skyadmin cine</white> - make cinematics (rec, new, add, save, play, list...)");
         plugin.msg(s, "<gray>Cinematics named <white>intro</white> replace the start animation and <white>lobby</white> "
@@ -318,6 +338,8 @@ public final class AdminCommand implements TabExecutor {
                 }
             }
             addMatching(out, options, args[1]);
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("airdrop")) {
+            addMatching(out, List.of("supply", "rare", "legendary", "farmer", "miner"), args[1]);
         } else if (args.length == 2 && args[0].equalsIgnoreCase("preview")) {
             addMatching(out, List.of("nether"), args[1]);
         }

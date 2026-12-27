@@ -22,7 +22,7 @@ public final class IslandCommand implements TabExecutor {
 
     private static final List<String> SUBS = List.of(
             "home", "sethome", "color", "invite", "accept", "leave", "kick",
-            "info", "level", "top", "border", "help");
+            "info", "level", "top", "border", "challenges", "complete", "bossbar", "help");
 
     private record Invite(UUID owner, long expires) {
     }
@@ -34,10 +34,16 @@ public final class IslandCommand implements TabExecutor {
     private final Map<UUID, Invite> invites = new HashMap<>();
     private final Map<UUID, Long> levelCooldown = new HashMap<>();
 
-    public IslandCommand(SkyIslandsPlugin plugin, IslandManager mgr, BorderTask border) {
+    private final ChallengeManager challenges;
+    private final AirdropManager airdrops;
+
+    public IslandCommand(SkyIslandsPlugin plugin, IslandManager mgr, BorderTask border,
+                         ChallengeManager challenges, AirdropManager airdrops) {
+        this.airdrops = airdrops;
         this.plugin = plugin;
         this.mgr = mgr;
         this.border = border;
+        this.challenges = challenges;
     }
 
     @Override
@@ -68,6 +74,15 @@ public final class IslandCommand implements TabExecutor {
             case "level" -> level(p);
             case "top" -> top(p);
             case "border" -> toggleBorder(p);
+            case "bossbar", "timer" -> airdrops.toggleBossBar(p);
+            case "challenges", "challenge", "ch" -> challenges.list(p);
+            case "complete" -> {
+                if (args.length < 2) {
+                    plugin.msg(p, "<gray>Usage: /island complete [id]  (see /island challenges)");
+                } else {
+                    challenges.complete(p, args[1]);
+                }
+            }
             default -> help(p);
         }
         return true;
@@ -105,6 +120,8 @@ public final class IslandCommand implements TabExecutor {
         plugin.msg(p, "<white>/is color [name|#hex|random]</white> - your island's border colour");
         plugin.msg(p, "<white>/is invite|accept|leave|kick</white> - team up");
         plugin.msg(p, "<white>/is info|level|top</white> - stats   <white>/is border</white> - toggle border particles");
+        plugin.msg(p, "<white>/is bossbar</white> - show or hide the loot drop countdown bar");
+        plugin.msg(p, "<white>/is challenges</white> - classic skyblock challenges, hand in with <white>/is complete [id]</white>");
     }
 
     private void home(Player p) {
@@ -363,6 +380,13 @@ public final class IslandCommand implements TabExecutor {
                     }
                     if ("random".startsWith(start)) {
                         out.add("random");
+                    }
+                }
+                case "complete" -> {
+                    for (String id : challenges.ids()) {
+                        if (id.toLowerCase(Locale.ROOT).startsWith(start)) {
+                            out.add(id);
+                        }
                     }
                 }
                 case "invite", "kick", "info" -> {
