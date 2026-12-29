@@ -79,10 +79,15 @@ airdrops:
     miner: 7
 
 # Now and then a wandering trader sets up camp on a little island with a campfire and two llamas.
+# When the time is up the trader, the llamas and the whole island disappear (1 minute warning in chat).
 trader-island:
   enabled: true
   interval-minutes: 45
   stay-minutes: 15
+
+# Tamed pets (wolves, cats, horses...) that fall into the void are teleported back to their owner.
+pets:
+  void-rescue: true
 
 # Classic skyblock challenges: gather the items, then /island complete [id]. One-time rewards.
 challenges:
@@ -174,6 +179,26 @@ challenges:
     rewards:
       BONE_MEAL: 16
     xp: 40
+
+# Time Capsule: a special block. Place it on your island and leave it for a number of REAL days (offline time counts),
+# then right-click it with an empty hand to claim the reward. Breaking it resets the timer. /island capsule shows it.
+time-capsule:
+  enabled: true
+  block: REINFORCED_DEEPSLATE   # a block you can't get in survival, so it's clearly the capsule
+  head-texture: ""              # optional: paste a base64 skin texture (e.g. from minecraft-heads.com) for a custom head block
+  item-model: ""                # optional resource-pack item model for the inventory item, e.g. skyislands:time_capsule
+  label: true                   # floating text above it showing the time left
+  days: 3
+  give-at-start: true        # every player gets one capsule when they start playing
+  max-per-player: 1
+  give-new-capsule: true     # claiming gives a fresh capsule so they can go again
+  xp: 500
+  rewards:
+    DIAMOND: 5
+    GOLDEN_APPLE: 3
+    EXPERIENCE_BOTTLE: 32
+    NETHERITE_SCRAP: 2
+  commands: []               # optional console commands, %player% is replaced with the name
 
 # Max players per island (owner included).
 max-team-size: 4

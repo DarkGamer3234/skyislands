@@ -22,7 +22,7 @@ public final class IslandCommand implements TabExecutor {
 
     private static final List<String> SUBS = List.of(
             "home", "sethome", "color", "invite", "accept", "leave", "kick",
-            "info", "level", "top", "border", "challenges", "complete", "bossbar", "help");
+            "info", "level", "top", "border", "challenges", "complete", "bossbar", "capsule", "help");
 
     private record Invite(UUID owner, long expires) {
     }
@@ -75,6 +75,11 @@ public final class IslandCommand implements TabExecutor {
             case "top" -> top(p);
             case "border" -> toggleBorder(p);
             case "bossbar", "timer" -> airdrops.toggleBossBar(p);
+            case "capsule", "timecapsule" -> {
+                if (plugin.capsules() != null) {
+                    plugin.capsules().status(p);
+                }
+            }
             case "challenges", "challenge", "ch" -> challenges.list(p);
             case "complete" -> {
                 if (args.length < 2) {
@@ -120,6 +125,7 @@ public final class IslandCommand implements TabExecutor {
         plugin.msg(p, "<white>/is color [name|#hex|random]</white> - your island's border colour");
         plugin.msg(p, "<white>/is invite|accept|leave|kick</white> - team up");
         plugin.msg(p, "<white>/is info|level|top</white> - stats   <white>/is border</white> - toggle border particles");
+        plugin.msg(p, "<white>/is capsule</white> - check your Time Capsule timer");
         plugin.msg(p, "<white>/is bossbar</white> - show or hide the loot drop countdown bar");
         plugin.msg(p, "<white>/is challenges</white> - classic skyblock challenges, hand in with <white>/is complete [id]</white>");
     }

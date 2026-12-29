@@ -373,6 +373,9 @@ public final class GameManager {
         title(p, Component.text("YOUR ISLAND", tc, TextDecoration.BOLD),
                 Component.text("Good luck, " + p.getName() + "!", NamedTextColor.GRAY), 10, 60, 20);
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
+        if (plugin.capsules() != null) {
+            plugin.capsules().giveStarter(p);
+        }
         Location l = manager.homeOf(is).add(0, 1, 0);
         for (int i = 0; i < 40; i++) {
             double a = i * Math.PI * 2 / 40;

@@ -28,6 +28,7 @@ public final class SkyIslandsPlugin extends JavaPlugin {
     private AirdropManager airdrops;
     private TraderManager traders;
     private ChallengeManager challenges;
+    private TimeCapsuleManager capsules;
     private WorldPicker picker;
 
     private boolean bukkitYmlChanged;
@@ -50,6 +51,12 @@ public final class SkyIslandsPlugin extends JavaPlugin {
     public void onDisable() {
         if (airdrops != null) {
             airdrops.shutdown();
+        }
+        if (capsules != null) {
+            capsules.shutdown();
+        }
+        if (traders != null) {
+            traders.shutdown();
         }
         if (cinematics != null) {
             cinematics.shutdown();
@@ -74,6 +81,10 @@ public final class SkyIslandsPlugin extends JavaPlugin {
 
     public World skyWorld() {
         return manager != null ? manager.world() : world;
+    }
+
+    public TimeCapsuleManager capsules() {
+        return capsules;
     }
 
     public WorldPicker picker() {
@@ -140,6 +151,10 @@ public final class SkyIslandsPlugin extends JavaPlugin {
             traders.start();
             challenges = new ChallengeManager(this);
             challenges.load();
+            capsules = new TimeCapsuleManager(this, manager);
+            capsules.load();
+            capsules.start();
+            getServer().getPluginManager().registerEvents(capsules, this);
 
             picker = new WorldPicker(this, manager, game);
             getServer().getPluginManager().registerEvents(picker, this);

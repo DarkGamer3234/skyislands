@@ -19,7 +19,7 @@ If `26.4.build.+` can't be resolved, change `paperVersion` in `gradle.properties
 
 1. Stop the server. **Delete the world folder(s)**: `world` (on Paper 26.1+ the nether and end live inside it).
    A world's terrain is fixed once it's generated, so an old world will never become void.
-2. Drop `SkyIslands-3.1.0.jar` in `plugins/`.
+2. Drop `SkyIslands-3.2.3.jar` in `plugins/`.
 3. Start the server. On first start the plugin adds `generator: SkyIslands` for your main world and its nether to
    `bukkit.yml` itself (backup: `bukkit.yml.bak`) and applies it to that same start. If the console says a restart
    is needed instead, delete the world folder again and start once more.
@@ -62,6 +62,26 @@ Files are in `plugins/SkyIslands/cinematics/`.
 `blocks.csv` (every block broken/placed) and `stats.yml`.
 
 **Nether intro:** the first time each player enters the nether they get a short title, sound and flame animation.
+
+## Fixes in 3.2.3
+
+- Wandering traders now reliably leave: the trader, the llamas and the island all disappear when their time is up (with a
+  1 minute warning), even after a server restart. A camp's timer is saved in `traders.yml`.
+- Tamed pets that fall into the void are teleported back to their owner (`pets.void-rescue`).
+
+## Resource pack (optional)
+
+`TimeCapsule-ResourcePack.zip` re-textures reinforced deepslate (the Time Capsule block) with a custom look. Host it
+at a direct download link and set `resource-pack`, `resource-pack-sha1` and `require-resource-pack` in
+`server.properties`. To give the inventory item its own model, set `time-capsule.item-model` in `config.yml`.
+
+## What's new in 3.2
+
+- **Time Capsule:** a special block, reinforced deepslate by default (you can't get it in survival), or a custom head
+  texture via `head-texture`, with a floating timer above it. Place it on your island and leave it there for 3 real
+  days (offline time counts), then right-click it with an empty hand to claim diamonds, golden apples, xp and more.
+  Breaking it resets the timer. Everyone gets one when the game starts; `/island capsule` shows the timer and
+  `/skyadmin capsule give [player]` hands one out. Time, block and rewards are in `config.yml` under `time-capsule`.
 
 ## What's new in 3.1
 

@@ -14,7 +14,7 @@ import java.util.Locale;
 /** Host controls: /skyadmin start|stop|cine|stats|preview|cam */
 public final class AdminCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("start", "stop", "cine", "stats", "preview", "cam", "world", "airdrop", "trader", "help");
+    private static final List<String> SUBS = List.of("start", "stop", "cine", "stats", "preview", "cam", "world", "airdrop", "trader", "capsule", "help");
     private static final List<String> CINE_SUBS = List.of(
             "rec", "new", "add", "undo", "save", "cancel", "play", "stop", "list", "info", "delete");
 
@@ -66,6 +66,7 @@ public final class AdminCommand implements TabExecutor {
                     }
                 }
             }
+            case "capsule" -> capsuleCmd(sender, args);
             case "trader" -> {
                 Player p = needPlayer(sender);
                 if (p != null && !traders.spawn(p)) {
@@ -85,11 +86,27 @@ public final class AdminCommand implements TabExecutor {
         plugin.msg(s, "<white>/skyadmin cam [player]</white> - spectate a player (no name = stop)");
         plugin.msg(s, "<white>/skyadmin world [name]</white> - choose which world the islands are built in (before start)");
         plugin.msg(s, "<white>/skyadmin airdrop [supply|rare|legendary|farmer|miner]</white> - drop a loot island near you now");
+        plugin.msg(s, "<white>/skyadmin capsule give [player]</white> - give someone a Time Capsule");
         plugin.msg(s, "<white>/skyadmin trader</white> - set up a wandering trader island near you");
         plugin.msg(s, "<white>/skyadmin preview nether</white> - preview the nether intro on yourself");
         plugin.msg(s, "<white>/skyadmin cine</white> - make cinematics (rec, new, add, save, play, list...)");
         plugin.msg(s, "<gray>Cinematics named <white>intro</white> replace the start animation and <white>lobby</white> "
                 + "loops in the lobby.");
+    }
+
+    private void capsuleCmd(CommandSender s, String[] args) {
+        TimeCapsuleManager caps = plugin.capsules();
+        if (caps == null || args.length < 2 || !args[1].equalsIgnoreCase("give")) {
+            plugin.msg(s, "<gray>Usage: /skyadmin capsule give [player]");
+            return;
+        }
+        Player target = args.length > 2 ? Bukkit.getPlayerExact(args[2]) : (s instanceof Player p ? p : null);
+        if (target == null) {
+            plugin.msg(s, "<red>Say which online player should get it.");
+            return;
+        }
+        caps.giveTo(target);
+        plugin.msg(s, "<green>Gave a Time Capsule to " + target.getName() + ".");
     }
 
     private void worldCmd(CommandSender s, String[] args) {

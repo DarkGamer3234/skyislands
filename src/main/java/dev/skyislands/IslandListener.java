@@ -11,6 +11,7 @@ import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
+import org.bukkit.entity.Tameable;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -31,6 +32,7 @@ import org.bukkit.event.player.PlayerPortalEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.util.Vector;
 
 public final class IslandListener implements Listener {
 
@@ -85,6 +87,9 @@ public final class IslandListener implements Listener {
             manager.save();
         }
         manager.applyColor(p, is);
+        if (plugin.capsules() != null) {
+            plugin.capsules().giveStarter(p);
+        }
 
         if (created || !manager.isSkyWorld(p.getWorld())) {
             p.teleportAsync(manager.homeOf(is));
@@ -188,6 +193,44 @@ public final class IslandListener implements Listener {
         e.setCanCreatePortal(true);
         e.setSearchRadius(128);
         e.setCreationRadius(16);
+    }
+
+    /** A tamed pet that falls into the void is teleported back to its owner instead of dying. */
+    @EventHandler
+    public void onPetVoid(EntityDamageEvent e) {
+        if (e.getCause() != EntityDamageEvent.DamageCause.VOID || e.getEntity() instanceof Player) {
+            return;
+        }
+        if (!(e.getEntity() instanceof Tameable pet) || !pet.isTamed()
+                || !plugin.getConfig().getBoolean("pets.void-rescue", true)
+                || !manager.isSkyWorld(pet.getWorld())) {
+            return;
+        }
+        java.util.UUID ownerId = pet.getOwnerUniqueId();
+        if (ownerId == null) {
+            return;
+        }
+        Player owner = Bukkit.getPlayer(ownerId);
+        Location target = null;
+        if (owner != null && owner.getWorld().equals(pet.getWorld())) {
+            target = owner.getLocation();
+        } else {
+            Island home = manager.getIsland(ownerId);
+            if (home != null) {
+                target = manager.homeOf(home);
+            }
+        }
+        if (target == null) {
+            return; // nowhere safe to send it
+        }
+        e.setCancelled(true);
+        pet.setFallDistance(0f);
+        pet.setVelocity(new Vector(0, 0, 0));
+        pet.teleportAsync(target);
+        if (owner != null) {
+            owner.sendActionBar(Component.text("Your pet fell off the island - it's back with you!",
+                    NamedTextColor.GRAY));
+        }
     }
 
     // ------------------------------------------------------------------ protection
