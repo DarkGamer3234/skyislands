@@ -19,7 +19,7 @@ If `26.4.build.+` can't be resolved, change `paperVersion` in `gradle.properties
 
 1. Stop the server. **Delete the world folder(s)**: `world` (on Paper 26.1+ the nether and end live inside it).
    A world's terrain is fixed once it's generated, so an old world will never become void.
-2. Drop `SkyIslands-3.2.3.jar` in `plugins/`.
+2. Drop `SkyIslands-3.2.4.jar` in `plugins/`.
 3. Start the server. On first start the plugin adds `generator: SkyIslands` for your main world and its nether to
    `bukkit.yml` itself (backup: `bukkit.yml.bak`) and applies it to that same start. If the console says a restart
    is needed instead, delete the world folder again and start once more.
@@ -62,6 +62,12 @@ Files are in `plugins/SkyIslands/cinematics/`.
 `blocks.csv` (every block broken/placed) and `stats.yml`.
 
 **Nether intro:** the first time each player enters the nether they get a short title, sound and flame animation.
+
+## Stealing Time Capsules (3.2.4)
+
+Capsules can be stolen: anyone can break a capsule on another player's island (island protection doesn't apply to it) and
+keep the item. The owner is told (or when they next log in), the server is told, and the thief has to place it on their
+own island to start the 3 days from zero. Turn it off or tune it under `time-capsule.steal` in `config.yml`.
 
 ## Fixes in 3.2.3
 

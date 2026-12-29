@@ -33,6 +33,7 @@ import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -74,6 +75,8 @@ public final class TimeCapsuleManager implements Listener {
     private final Set<UUID> given = new HashSet<>();
     /** Floating timer text above each capsule (not saved with the world; rebuilt every couple of seconds). */
     private final Map<String, UUID> labels = new HashMap<>();
+    /** Owners who were offline when their capsule was stolen -> names of the thieves. */
+    private final Map<UUID, List<String>> stolenNotices = new HashMap<>();
 
     public TimeCapsuleManager(SkyIslandsPlugin plugin, IslandManager manager) {
         this.plugin = plugin;
@@ -150,6 +153,17 @@ public final class TimeCapsuleManager implements Listener {
                 // skip
             }
         }
+        stolenNotices.clear();
+        ConfigurationSection stolen = y.getConfigurationSection("stolen");
+        if (stolen != null) {
+            for (String key : stolen.getKeys(false)) {
+                try {
+                    stolenNotices.put(UUID.fromString(key), new ArrayList<>(stolen.getStringList(key)));
+                } catch (IllegalArgumentException ignored) {
+                    // skip
+                }
+            }
+        }
         ConfigurationSection sec = y.getConfigurationSection("capsules");
         if (sec == null) {
             return;
@@ -176,6 +190,9 @@ public final class TimeCapsuleManager implements Listener {
             g.add(u.toString());
         }
         y.set("given", g);
+        for (Map.Entry<UUID, List<String>> en : stolenNotices.entrySet()) {
+            y.set("stolen." + en.getKey(), en.getValue());
+        }
         int i = 0;
         for (Capsule c : capsules.values()) {
             String p = "capsules." + i++;
@@ -367,20 +384,69 @@ public final class TimeCapsuleManager implements Listener {
                 + " (real time, even while you're offline), then right-click it with an empty hand.");
     }
 
+    /** True if this block is a capsule that other players are allowed to break (steal) despite island protection. */
+    public boolean canSteal(Block b) {
+        return enabled() && cfg().getBoolean("time-capsule.steal.enabled", true) && capsules.containsKey(keyOf(b));
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent e) {
         Capsule c = capsules.get(keyOf(e.getBlock()));
         if (c == null) {
             return;
         }
+        Player p = e.getPlayer();
+        boolean thief = !c.owner().equals(p.getUniqueId());
+        if (thief && !cfg().getBoolean("time-capsule.steal.enabled", true)) {
+            e.setCancelled(true);
+            plugin.msg(p, "<red>You can't take someone else's Time Capsule here.");
+            return;
+        }
         capsules.remove(c.key());
         removeLabel(c.key());
-        save();
         e.setDropItems(false);
+
+        ItemStack item = createItem();
         Location l = e.getBlock().getLocation().add(0.5, 0.5, 0.5);
-        l.getWorld().dropItemNaturally(l, createItem());
-        plugin.msg(e.getPlayer(), "<yellow>You broke the Time Capsule, so its timer was reset. "
-                + "Pick it up and place it again to restart.");
+        if (thief && cfg().getBoolean("time-capsule.steal.direct-to-inventory", true)) {
+            for (ItemStack extra : p.getInventory().addItem(item).values()) {
+                p.getWorld().dropItemNaturally(p.getLocation(), extra);
+            }
+        } else {
+            l.getWorld().dropItemNaturally(l, item);
+        }
+
+        if (!thief) {
+            save();
+            plugin.msg(p, "<yellow>You broke the Time Capsule, so its timer was reset. "
+                    + "Pick it up and place it again to restart.");
+            return;
+        }
+        String ownerName = Bukkit.getOfflinePlayer(c.owner()).getName();
+        plugin.msg(p, "<green>You stole " + (ownerName == null ? "a" : ownerName + "'s")
+                + " Time Capsule! Place it on your own island to start your own timer.");
+        Player owner = Bukkit.getPlayer(c.owner());
+        if (owner != null) {
+            plugin.msg(owner, "<red>Your Time Capsule was stolen by " + p.getName() + "!");
+        } else {
+            stolenNotices.computeIfAbsent(c.owner(), k -> new ArrayList<>()).add(p.getName());
+        }
+        save();
+        if (cfg().getBoolean("time-capsule.steal.announce", true)) {
+            Bukkit.broadcast(Component.text(p.getName() + " stole " + (ownerName == null ? "a" : ownerName + "'s")
+                    + " Time Capsule!", NamedTextColor.RED));
+        }
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent e) {
+        List<String> thieves = stolenNotices.remove(e.getPlayer().getUniqueId());
+        if (thieves == null || thieves.isEmpty()) {
+            return;
+        }
+        save();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> plugin.msg(e.getPlayer(),
+                "<red>While you were away, " + String.join(", ", thieves) + " stole your Time Capsule!"), 60L);
     }
 
     @EventHandler

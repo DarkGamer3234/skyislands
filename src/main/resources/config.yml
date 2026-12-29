@@ -192,6 +192,10 @@ time-capsule:
   give-at-start: true        # every player gets one capsule when they start playing
   max-per-player: 1
   give-new-capsule: true     # claiming gives a fresh capsule so they can go again
+  steal:
+    enabled: true            # anyone can break a capsule on someone else's island and take it (its timer resets)
+    direct-to-inventory: true  # the thief gets the item straight into their inventory
+    announce: true           # tell the whole server when a capsule is stolen
   xp: 500
   rewards:
     DIAMOND: 5

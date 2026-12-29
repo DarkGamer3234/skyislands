@@ -241,6 +241,9 @@ public final class IslandListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onBreak(BlockBreakEvent e) {
+        if (plugin.capsules() != null && plugin.capsules().canSteal(e.getBlock())) {
+            return; // Time Capsules can be stolen, island protection doesn't apply to them
+        }
         if (!manager.canBuild(e.getPlayer(), e.getBlock().getLocation())) {
             e.setCancelled(true);
             deny(e.getPlayer());

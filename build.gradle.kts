@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "dev.skyislands"
-version = "3.2.3"
+version = "3.2.4"
 
 val paperVersion: String by project
 
